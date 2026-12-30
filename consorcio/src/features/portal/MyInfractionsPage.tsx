@@ -10,7 +10,7 @@ export function MyInfractionsPage() {
     <>
       <PageHeader
         title="Mis multas"
-        description="Las multas se cobran junto con las expensas del mes en que ocurrieron."
+        description="Las multas se cobran con las expensas del mes en que ocurrieron o, si ya se publicaron, con las siguientes."
       />
       <DataTable
         label="Mis multas"
