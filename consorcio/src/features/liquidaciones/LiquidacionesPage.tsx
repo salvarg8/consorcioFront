@@ -17,7 +17,8 @@ import { FormDialog } from '@/shared/ui/FormDialog'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { PeriodPicker } from '@/shared/ui/PeriodPicker'
 import { StatusTag } from '@/shared/ui/StatusTag'
-import { expensaColumns, totalColumn } from './expensaColumns'
+import { ExpensaPdfButton } from './ExpensaPdfButton'
+import { chargesColumn, expensaColumns, totalColumn } from './expensaColumns'
 import { useLiquidaciones } from './useLiquidaciones'
 
 const publishSchema = z.object({
@@ -171,20 +172,18 @@ export function LiquidacionesPage() {
                 numeric: true,
               },
               ...expensaColumns<LiquidacionUnidad>(),
-              {
-                label: 'Multas',
-                render: (row) => formatMoney(row.totalInfraccionesMes),
-                sortBy: (row) => row.totalInfraccionesMes,
-                numeric: true,
-              },
-              {
-                label: 'Reservas',
-                render: (row) => formatMoney(row.totalAmenitiesMes),
-                sortBy: (row) => row.totalAmenitiesMes,
-                numeric: true,
-              },
+              chargesColumn<LiquidacionUnidad>(),
               totalColumn<LiquidacionUnidad>('Total a pagar'),
             ]}
+            {...(liquidacion.estado === 'PUBLICADA' && {
+              actions: (row: LiquidacionUnidad) => (
+                <ExpensaPdfButton
+                  id={row.id}
+                  period={liquidacion.periodo}
+                  unit={row.unidadFuncionalIdentificador}
+                />
+              ),
+            })}
             empty={{ title: 'Sin detalle', text: 'Esta liquidación no tiene unidades.' }}
           />
         </>
