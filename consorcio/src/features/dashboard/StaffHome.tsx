@@ -55,7 +55,7 @@ export function StaffHome() {
             <Typography color="text.secondary" sx={{ mt: 0.5 }}>
               {summary.dueThisMonth > 0
                 ? `Se cobraron ${formatMoney(summary.collectedThisMonth)} de ${formatMoney(summary.dueThisMonth)}.`
-                : 'Ningún pago vence este mes.'}
+                : 'No vence nada este mes.'}
             </Typography>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 4, mt: 3 }}>
               <Figure label="Por cobrar en total" value={formatMoney(summary.pending)} />
@@ -89,7 +89,7 @@ export function StaffHome() {
             rows={summary.debts.map((debt) => ({
               id: debt.unitId,
               title: `Unidad ${debt.unit}`,
-              detail: debt.payments === 1 ? '1 pago vencido' : `${debt.payments} pagos vencidos`,
+              detail: debt.payments === 1 ? '1 deuda vencida' : `${debt.payments} deudas vencidas`,
               side: <strong>{formatMoney(debt.amount)}</strong>,
             }))}
           />

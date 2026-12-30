@@ -251,6 +251,7 @@ it('genera y publica la liquidación del mes', async () => {
             totalInfraccionesMes: 200,
             totalAmenitiesMes: 0,
             totalPagar: 1200,
+            saldoAnterior: 350,
           },
         ],
       }
@@ -266,6 +267,7 @@ it('genera y publica la liquidación del mes', async () => {
 
   await user.click(await screen.findByRole('button', { name: 'Publicar' }))
   expect(screen.getByText(/^Extraordinaria/)).toHaveTextContent('200,00')
+  expect(screen.getByText(/^Debía/)).toHaveTextContent('350,00')
   await user.click(screen.getByRole('button', { name: 'Publicar liquidación' }))
   expect(await screen.findByText('Publicada')).toBeInTheDocument()
   await waitFor(() =>
@@ -278,6 +280,107 @@ it('genera y publica la liquidación del mes', async () => {
     generarPagosPendientes: true,
     fechaVencimiento: `${shiftPeriod(month, 1)}-10`,
   })
+})
+
+const cobro = {
+  id: 31,
+  numero: 12,
+  unidadFuncionalId: 4,
+  unidadFuncionalIdentificador: '4C',
+  fecha: today(),
+  monto: 1200,
+  medio: 'EFECTIVO',
+  observaciones: null,
+  registradoPor: 'Ana Paz',
+  imputaciones: [{ concepto: 'Expensas 2026-01', capital: 1000, interes: 50 }],
+  aFavor: 150,
+}
+
+it('registra el pago de una unidad por lo que debe y muestra el recibo', async () => {
+  const user = userEvent.setup()
+  const debt = (id: number, saldo: number, interes: number) => ({
+    id,
+    unidadFuncionalId: 4,
+    unidadFuncionalIdentificador: '4C',
+    concepto: `Deuda ${id}`,
+    descripcion: null,
+    monto: 1000,
+    saldo,
+    interes,
+    fechaVencimiento: '2026-01-10',
+    estado: 'PENDIENTE',
+    fechaPago: null,
+  })
+  const { calls } = renderApp('/pagos', 'ENCARGADO', {
+    'GET /consorcios': consorcios,
+    'GET /units': pageOf(unit(4, '4C', 1)),
+    'GET /payments': pageOf(debt(1, 1000, 50), debt(2, 100.1, 0.2)),
+    'POST /collections': cobro,
+    'GET /collections/31': cobro,
+  })
+  await user.click(
+    await screen.findByRole('button', { name: 'Registrar pago: Deuda 1, unidad 4C' }),
+  )
+  expect(screen.getByLabelText('Monto ($)')).toHaveValue(1150.3)
+  await user.clear(screen.getByLabelText('Monto ($)'))
+  await user.type(screen.getByLabelText('Monto ($)'), '1200')
+  await user.click(screen.getByRole('combobox', { name: 'Medio de pago' }))
+  await user.click(screen.getByRole('option', { name: 'Efectivo' }))
+  await user.click(screen.getByRole('button', { name: 'Registrar pago' }))
+
+  expect(await screen.findByRole('heading', { name: 'Recibo N.º 12' })).toBeInTheDocument()
+  expect(screen.getByRole('row', { name: /Expensas 2026-01/ })).toHaveTextContent('1.000,00')
+  expect(screen.getByRole('row', { name: /Saldo a favor/ })).toHaveTextContent('150,00')
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({
+    unidadFuncionalId: 4,
+    monto: 1200,
+    fecha: today(),
+    medio: 'EFECTIVO',
+    observaciones: null,
+  })
+})
+
+it('un propietario ve la cuenta de su unidad y abre el recibo', async () => {
+  const user = userEvent.setup()
+  renderApp('/mis-expensas', 'PROPIETARIO', {
+    'GET /consorcios': consorcios,
+    'GET /me/payments': pageOf(),
+    'GET /me/liquidaciones': pageOf(),
+    'GET /me/units': pageOf(unit(4, '4C', 1)),
+    'GET /units/4/account': {
+      unidadFuncionalId: 4,
+      unidadFuncionalIdentificador: '4C',
+      saldo: -150,
+      interes: 0,
+      movimientos: [
+        {
+          id: 1,
+          fecha: '2026-01-01',
+          tipo: 'DEUDA',
+          concepto: 'Expensas 2026-01',
+          debe: 1050,
+          haber: null,
+          saldo: 1050,
+          cobroId: null,
+        },
+        {
+          id: 2,
+          fecha: today(),
+          tipo: 'COBRO',
+          concepto: 'Recibo 12',
+          debe: null,
+          haber: 1200,
+          saldo: -150,
+          cobroId: 31,
+        },
+      ],
+    },
+    'GET /collections/31': cobro,
+  })
+  expect(await screen.findByText('Saldo a favor')).toBeInTheDocument()
+  await user.click(screen.getByRole('link', { name: 'Ver recibo 12' }))
+  expect(await screen.findByRole('heading', { name: 'Recibo N.º 12' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Ver cuenta' })).toHaveAttribute('href', '/mis-expensas')
 })
 
 it('un inquilino reserva para su unidad viendo los horarios ocupados', async () => {

@@ -1,4 +1,4 @@
-import type { PagadorGasto, Rol, RubroGasto, TipoGasto } from './types'
+import type { MedioPago, PagadorGasto, Rol, RubroGasto, TipoGasto } from './types'
 
 export const roleLabels: Record<Rol, string> = {
   ADMIN: 'Administración',
@@ -29,6 +29,15 @@ export const tipoGastoLabels: Record<TipoGasto, string> = {
 export const pagadorLabels: Record<PagadorGasto, string> = {
   INQUILINO: 'Inquilino',
   PROPIETARIO: 'Propietario',
+}
+
+export const medioPagoLabels: Record<MedioPago, string> = {
+  TRANSFERENCIA: 'Transferencia',
+  EFECTIVO: 'Efectivo',
+  DEPOSITO: 'Depósito',
+  CHEQUE: 'Cheque',
+  TARJETA: 'Tarjeta',
+  OTRO: 'Otro',
 }
 
 export const toOptions = (labels: Record<string, string>) =>

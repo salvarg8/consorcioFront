@@ -63,6 +63,8 @@ src/
 | Amenities                                    | Si                    | Solo lectura          | Solo lectura            |
 | Consorcios                                   | Si                    | No                    | No                      |
 
+Cada unidad tiene su cuenta corriente (`/unidades/:id/cuenta`, o dentro de Mis expensas) y cada pago su recibo para imprimir (`/recibos/:id`).
+
 El rol en el front solo define que se muestra; los permisos los controla el backend.
 
 ## Conexion con la API

@@ -21,6 +21,7 @@ export function NotifyProvider({ children }: { children: ReactNode }) {
     <NotifyContext.Provider value={notify}>
       {children}
       <Snackbar
+        sx={{ displayPrint: 'none' }}
         key={notice.key}
         open={open}
         autoHideDuration={5000}

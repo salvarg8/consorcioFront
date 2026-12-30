@@ -12,6 +12,8 @@ const pago = (unidad: number, monto: number, fechaVencimiento: string, pagado = 
   concepto: 'EXPENSAS',
   descripcion: null,
   monto,
+  saldo: pagado ? 0 : monto,
+  interes: 0,
   fechaVencimiento,
   estado: pagado ? 'PAGADO' : 'PENDIENTE',
   fechaPago: null,
@@ -22,16 +24,16 @@ it('resume los pagos del mes, lo pendiente y la deuda vencida por unidad', () =>
     [
       pago(1, 100, '2026-03-10', true),
       pago(1, 50, '2026-03-10'),
-      pago(2, 300, '2026-02-10'),
+      { ...pago(2, 400, '2026-02-10'), saldo: 285, interes: 15 }, // Pagó una parte.
       pago(2, 200, '2026-01-10'),
-      pago(3, 70, '2026-03-15'), // Vence hoy: todavía no está vencido.
+      { ...pago(3, 100, '2026-03-15'), saldo: 70 }, // Vence hoy: todavía no está vencido.
       pago(3, 80, '2026-04-10'),
     ],
     '2026-03-15',
   )
   expect(resumen).toMatchObject({
-    dueThisMonth: 220,
-    collectedThisMonth: 100,
+    dueThisMonth: 250,
+    collectedThisMonth: 130,
     pending: 700,
     overdue: 550,
   })

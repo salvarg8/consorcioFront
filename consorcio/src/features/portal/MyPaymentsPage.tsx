@@ -1,16 +1,17 @@
 import { Box, Typography } from '@mui/material'
-import { expensaColumns } from '@/features/liquidaciones/expensaColumns'
-import { paymentStatus } from '@/features/payments/status'
-import { formatDate, formatMoney, formatPercent, formatPeriod, today } from '@/shared/lib/format'
+import { expensaColumns, totalColumn } from '@/features/liquidaciones/expensaColumns'
+import { AccountStatement } from '@/features/payments/AccountStatement'
+import { debtColumns, debtFilter } from '@/features/payments/debtColumns'
+import { formatMoney, formatPercent, formatPeriod, today } from '@/shared/lib/format'
 import { useResource } from '@/shared/lib/resources'
 import type { MiLiquidacion } from '@/shared/lib/types'
 import { DataTable } from '@/shared/ui/DataTable'
 import { Lines } from '@/shared/ui/Lines'
 import { PageHeader } from '@/shared/ui/PageHeader'
-import { StatusTag } from '@/shared/ui/StatusTag'
 
 export function MyPaymentsPage() {
   const payments = useResource('/me/payments')
+  const units = useResource('/me/units')
   const liquidaciones = useResource('/me/liquidaciones')
   const now = today()
   return (
@@ -24,40 +25,21 @@ export function MyPaymentsPage() {
         query={payments}
         searchLabel="Buscar por concepto"
         searchText={(row) => `${row.concepto} ${row.unidadFuncionalIdentificador}`}
-        filter={{
-          label: 'Estado',
-          options: [
-            { value: 'PENDIENTE', label: 'Pendiente' },
-            { value: 'VENCIDO', label: 'Vencido' },
-            { value: 'PAGADO', label: 'Pagado' },
-          ],
-          valueOf: (row) => paymentStatus(row, now),
-        }}
-        columns={[
-          { label: 'Concepto', render: (row) => row.concepto, sortBy: (row) => row.concepto },
-          { label: 'Unidad', render: (row) => row.unidadFuncionalIdentificador },
-          {
-            label: 'Vencimiento',
-            render: (row) => formatDate(row.fechaVencimiento),
-            sortBy: (row) => row.fechaVencimiento,
-          },
-          {
-            label: 'Monto',
-            render: (row) => formatMoney(row.monto),
-            sortBy: (row) => row.monto,
-            numeric: true,
-          },
-          { label: 'Estado', render: (row) => <StatusTag status={paymentStatus(row, now)} /> },
-          {
-            label: 'Pagado el',
-            render: (row) => (row.fechaPago ? formatDate(row.fechaPago) : 'Sin pagar'),
-          },
-        ]}
+        filter={debtFilter(now)}
+        columns={debtColumns(now)}
         empty={{
           title: 'No tenés pagos',
           text: 'Cuando se publiquen las expensas las vas a ver acá.',
         }}
       />
+      {units.data?.map((unit) => (
+        <Box key={unit.id} component="section" sx={{ mt: 5 }}>
+          <Typography variant="h2" sx={{ mb: 2 }}>
+            Cuenta de la unidad {unit.identificador}
+          </Typography>
+          <AccountStatement unitId={unit.id} />
+        </Box>
+      ))}
       <Box component="section" sx={{ mt: 5 }}>
         <Typography variant="h2" sx={{ mb: 2 }}>
           Cómo se calculó cada mes
@@ -95,12 +77,7 @@ export function MyPaymentsPage() {
               render: (row) => formatMoney(row.totalAmenitiesMes),
               numeric: true,
             },
-            {
-              label: 'Total',
-              render: (row) => <strong>{formatMoney(row.totalPagar)}</strong>,
-              sortBy: (row) => row.totalPagar,
-              numeric: true,
-            },
+            totalColumn<MiLiquidacion>('Total'),
           ]}
           empty={{
             title: 'Todavía no hay liquidaciones',
