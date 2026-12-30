@@ -3,19 +3,22 @@
 Frontend empresarial para gestion de consorcios, autenticacion por roles y modulos operativos.
 
 ## Requisitos
+
 - Node.js 20+
 - npm 10+
 
 ## Instalacion
+
 ```bash
 npm install
 ```
 
 ## Scripts
+
 - `npm run dev`: entorno local con Vite
 - `npm run build`: build de produccion
 - `npm run preview`: preview del build
-- `npm run typecheck`: chequeo estricto de TypeScript
+- `npm run typecheck`: chequeo estricto de TypeScript (incluye los archivos de configuracion)
 - `npm run lint`: linting con ESLint
 - `npm run lint:fix`: correcciones automaticas
 - `npm run format`: validacion de formato
@@ -23,56 +26,53 @@ npm install
 - `npm run test`: tests con Vitest
 
 ## Variables de entorno
+
 ```env
 VITE_API_BASE_URL=/api/v1
 VITE_DEV_PROXY_TARGET=http://localhost:8080
 VITE_APP_NAME=Consorcio ERP
-VITE_USE_MOCKS=false
 ```
 
 ## Estructura
+
 ```text
 src/
   app/
-    layout/
-    providers/
-    router/
-    store/
-    theme/
-  features/
-    auth/
-    dashboard/
-    users/
-    consorcios/
-    units/
-    amenities/
-    reservations/
-    infractions/
-    payments/
-    reports/
+    layout/      menu lateral, selector de consorcio y cuenta
+    providers/   store, React Query, tema y avisos
+    router/      rutas y permisos por rol
+    store/       sesion (token, usuario y consorcio elegido)
+    theme/       colores, tipografia y corte diagonal del logo
+  features/      una carpeta por pantalla
   shared/
-    config/
-    lib/
-      http/
-      query/
-    ui/
-      crud/
-      feedback/
-      layout/
-  test/
+    config/      variables de entorno
+    lib/         cliente HTTP, tipos de la API, formatos y validaciones
+    ui/          tabla, formularios, dialogos, logo
+  test/          tests de pantallas con la API simulada
 ```
 
-## Endpoints alineados
-Base: `/api/v1`
-- Auth: `/auth/login`, `/auth/refresh`
-- Consorcios: `/consorcios`
-- Users: `/users`
-- Units: `/units`
-- Amenities: `/amenities`
-- Reservations: `/reservations`, `/reservations/{id}/confirm`, `/reservations/{id}/cancel`
-- Infractions: `/infractions`, `/infractions/{id}/status`
-- Payments: `/payments`, `/payments/{id}/pay`
+## Pantallas por rol
 
-## Notas
-- El frontend usa proxy de Vite para evitar CORS en desarrollo.
-- Los ABMs y vistas operativas estan protegidos por rol `ADMIN`.
+| Pantalla                                     | ADMIN                 | ENCARGADO             | PROPIETARIO / INQUILINO |
+| -------------------------------------------- | --------------------- | --------------------- | ----------------------- |
+| Inicio                                       | Cobranza y pendientes | Cobranza y pendientes | Bienvenida              |
+| Liquidaciones, Pagos, Reservas, Infracciones | Si                    | Si                    | No                      |
+| Mis expensas, Mis reservas, Mis multas       | No                    | No                    | Si                      |
+| Unidades, Usuarios                           | Si                    | Solo lectura          | No                      |
+| Amenities                                    | Si                    | Solo lectura          | Solo lectura            |
+| Consorcios                                   | Si                    | No                    | No                      |
+
+El rol en el front solo define que se muestra; los permisos los controla el backend.
+
+## Conexion con la API
+
+- Base `/api/v1`. En desarrollo el proxy de Vite la redirige a `VITE_DEV_PROXY_TARGET`.
+- Cada pedido manda el consorcio elegido en el header `X-Consorcio-Id`.
+- Un 401 con sesion iniciada cierra la sesion y vuelve al login.
+- La API no filtra ni busca: los listados se traen completos y se filtran en el navegador.
+
+## Identidad visual
+
+- Azul de SRG Soft `#035dca`, definido en `src/app/theme/theme.ts`.
+- El logo esta vectorizado en `src/shared/ui/logoPaths.ts` y se usa con `<Logo variant="mark" />` o `"word"`.
+- Los botones principales y el menu repiten el corte diagonal de las letras; el indicador de cobranza, el circulo partido.
