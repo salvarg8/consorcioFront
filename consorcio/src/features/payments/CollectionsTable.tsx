@@ -4,6 +4,7 @@ import { formatDate, formatMoney } from '@/shared/lib/format'
 import { medioPagoLabels } from '@/shared/lib/labels'
 import { useResource } from '@/shared/lib/resources'
 import { DataTable } from '@/shared/ui/DataTable'
+import { StatusTag } from '@/shared/ui/StatusTag'
 
 export function CollectionsTable() {
   const query = useResource('/collections')
@@ -22,6 +23,10 @@ export function CollectionsTable() {
         },
         { label: 'Fecha', render: (row) => formatDate(row.fecha), sortBy: (row) => row.fecha },
         { label: 'Medio', render: (row) => medioPagoLabels[row.medio] },
+        {
+          label: 'Estado',
+          render: (row) => <StatusTag status={row.anulacion ? 'ANULADO' : 'VIGENTE'} />,
+        },
         {
           label: 'Monto',
           render: (row) => formatMoney(row.monto),

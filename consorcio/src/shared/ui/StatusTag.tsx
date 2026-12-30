@@ -9,6 +9,8 @@ const STATUS: Record<string, { label: string; tone: Tone }> = {
   VENCIDO: { label: 'Vencido', tone: 'error' },
   CONFIRMADA: { label: 'Confirmada', tone: 'success' },
   CANCELADA: { label: 'Cancelada', tone: 'neutral' },
+  ANULADO: { label: 'Anulado', tone: 'error' },
+  VIGENTE: { label: 'Vigente', tone: 'success' },
   ANULADA: { label: 'Anulada', tone: 'neutral' },
   BORRADOR: { label: 'Borrador', tone: 'warning' },
   PUBLICADA: { label: 'Publicada', tone: 'success' },

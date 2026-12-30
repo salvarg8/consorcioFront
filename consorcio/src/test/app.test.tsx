@@ -294,6 +294,7 @@ const cobro = {
   registradoPor: 'Ana Paz',
   imputaciones: [{ concepto: 'Expensas 2026-01', capital: 1000, interes: 50 }],
   aFavor: 150,
+  anulacion: null,
 }
 
 it('registra el pago de una unidad por lo que debe y muestra el recibo', async () => {
@@ -338,6 +339,44 @@ it('registra el pago de una unidad por lo que debe y muestra el recibo', async (
     medio: 'EFECTIVO',
     observaciones: null,
   })
+})
+
+it('la administración anula un recibo con su motivo', async () => {
+  const user = userEvent.setup()
+  let recibo: object = cobro
+  const { calls } = renderApp('/recibos/31', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /collections/31': () => recibo,
+    'POST /collections/31/void': () => {
+      recibo = {
+        ...cobro,
+        anulacion: { fecha: today(), motivo: 'Monto mal cargado', anuladoPor: 'Ana Paz' },
+      }
+      return recibo
+    },
+  })
+  await user.click(await screen.findByRole('button', { name: 'Anular' }))
+  await user.click(screen.getByRole('button', { name: 'Anular recibo' }))
+  expect(await screen.findByText('Contá por qué se anula')).toBeInTheDocument()
+  await user.type(screen.getByLabelText('Motivo'), 'Monto mal cargado')
+  await user.click(screen.getByRole('button', { name: 'Anular recibo' }))
+
+  expect(await screen.findByText(/Motivo: Monto mal cargado/)).toBeInTheDocument()
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({
+    motivo: 'Monto mal cargado',
+  })
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Anular' })).not.toBeInTheDocument(),
+  )
+})
+
+it('el encargado ve el recibo sin poder anularlo', async () => {
+  renderApp('/recibos/31', 'ENCARGADO', {
+    'GET /consorcios': consorcios,
+    'GET /collections/31': cobro,
+  })
+  expect(await screen.findByRole('button', { name: 'Imprimir' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Anular' })).not.toBeInTheDocument()
 })
 
 it('un propietario ve la cuenta de su unidad y abre el recibo', async () => {
