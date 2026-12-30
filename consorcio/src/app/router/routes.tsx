@@ -69,6 +69,14 @@ export const routes: RouteObject[] = [
                       (await import('@/features/infractions/InfractionsPage')).InfractionsPage,
                   ),
                   page(
+                    '/gastos',
+                    async () => (await import('@/features/expenses/ExpensesPage')).ExpensesPage,
+                  ),
+                  page(
+                    '/proveedores',
+                    async () => (await import('@/features/providers/ProvidersPage')).ProvidersPage,
+                  ),
+                  page(
                     '/pagos',
                     async () => (await import('@/features/payments/PaymentsPage')).PaymentsPage,
                   ),

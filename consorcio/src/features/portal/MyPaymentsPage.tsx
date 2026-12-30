@@ -1,8 +1,11 @@
 import { Box, Typography } from '@mui/material'
+import { expensaColumns } from '@/features/liquidaciones/expensaColumns'
 import { paymentStatus } from '@/features/payments/status'
 import { formatDate, formatMoney, formatPercent, formatPeriod, today } from '@/shared/lib/format'
 import { useResource } from '@/shared/lib/resources'
+import type { MiLiquidacion } from '@/shared/lib/types'
 import { DataTable } from '@/shared/ui/DataTable'
+import { Lines } from '@/shared/ui/Lines'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { StatusTag } from '@/shared/ui/StatusTag'
 
@@ -72,20 +75,16 @@ export function MyPaymentsPage() {
             },
             { label: 'Unidad', render: (row) => row.unidadFuncionalIdentificador },
             {
-              label: 'Gasto del edificio',
-              render: (row) => formatMoney(row.gastoComunMes),
-              numeric: true,
-            },
-            {
               label: 'Tu parte',
-              render: (row) => formatPercent(row.coeficienteAplicado),
+              render: (row) => (
+                <>
+                  {formatPercent(row.coeficienteAplicado)}
+                  <Lines lines={[`de ${formatMoney(row.gastoComunMes)}`]} />
+                </>
+              ),
               numeric: true,
             },
-            {
-              label: 'Expensa',
-              render: (row) => formatMoney(row.expensaBaseCalculada),
-              numeric: true,
-            },
+            ...expensaColumns<MiLiquidacion>(),
             {
               label: 'Multas',
               render: (row) => formatMoney(row.totalInfraccionesMes),

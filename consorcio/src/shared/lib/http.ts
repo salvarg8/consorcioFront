@@ -53,6 +53,23 @@ export async function request<T>(
   return response.data.data
 }
 
+/** Descarga un archivo con la sesión actual: un enlace común no enviaría el token. */
+export async function download(path: string, consorcioId: number, fileName: string) {
+  const { data } = await client.request<Blob>({
+    method: 'GET',
+    url: path,
+    responseType: 'blob',
+    headers: { 'X-Consorcio-Id': String(consorcioId) },
+  })
+  const url = URL.createObjectURL(data)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.click()
+  // Con margen: algunos navegadores leen la URL después del clic.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+}
+
 const PAGE_SIZE = 500
 
 /**

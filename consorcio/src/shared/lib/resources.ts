@@ -2,7 +2,17 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNotify } from '@/shared/ui/notify'
 import { useActiveConsorcio } from './activeConsorcio'
 import { fetchAll } from './http'
-import type { Amenity, Infraccion, MiLiquidacion, Pago, Reserva, Unidad, Usuario } from './types'
+import type {
+  Amenity,
+  Gasto,
+  Infraccion,
+  MiLiquidacion,
+  Pago,
+  Proveedor,
+  Reserva,
+  Unidad,
+  Usuario,
+} from './types'
 
 interface Resources {
   '/units': Unidad
@@ -11,6 +21,8 @@ interface Resources {
   '/reservations': Reserva
   '/infractions': Infraccion
   '/payments': Pago
+  '/providers': Proveedor
+  '/expenses': Gasto
   '/me/units': Unidad
   '/me/reservations': Reserva
   '/me/infractions': Infraccion

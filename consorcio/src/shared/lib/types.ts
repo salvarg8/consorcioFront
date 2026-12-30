@@ -99,6 +99,12 @@ export interface LiquidacionUnidad {
   unidadFuncionalIdentificador: string
   coeficienteAplicado: number
   expensaBaseCalculada: number
+  /** Desglose de la expensa; null en liquidaciones anteriores a la carga de gastos. */
+  totalOrdinarias: number | null
+  totalExtraordinarias: number | null
+  totalFondoReserva: number | null
+  /** Parte a cargo del propietario; el resto de la expensa es del inquilino. */
+  totalPropietario: number | null
   totalInfraccionesMes: number
   totalAmenitiesMes: number
   totalPagar: number
@@ -128,6 +134,12 @@ export interface MiLiquidacion {
   gastoComunMes: number
   coeficienteAplicado: number
   expensaBaseCalculada: number
+  /** Desglose de la expensa; null en liquidaciones anteriores a la carga de gastos. */
+  totalOrdinarias: number | null
+  totalExtraordinarias: number | null
+  totalFondoReserva: number | null
+  /** Parte a cargo del propietario; el resto de la expensa es del inquilino. */
+  totalPropietario: number | null
   totalInfraccionesMes: number
   totalAmenitiesMes: number
   totalPagar: number
@@ -137,4 +149,42 @@ export interface HorarioOcupado {
   fecha: string
   horaInicio: string
   horaFin: string
+}
+
+export type RubroGasto =
+  | 'SUELDOS'
+  | 'SERVICIOS_PUBLICOS'
+  | 'MANTENIMIENTO'
+  | 'REPARACIONES'
+  | 'LIMPIEZA'
+  | 'SEGUROS'
+  | 'IMPUESTOS'
+  | 'ADMINISTRACION'
+  | 'BANCARIOS'
+  | 'OTROS'
+export type TipoGasto = 'ORDINARIO' | 'EXTRAORDINARIO' | 'FONDO_RESERVA'
+export type PagadorGasto = 'PROPIETARIO' | 'INQUILINO'
+
+export interface Proveedor {
+  id: number
+  nombre: string
+  cuit: string | null
+  servicio: string | null
+  telefono: string | null
+  email: string | null
+}
+
+export interface Gasto {
+  id: number
+  /** Mes en que se liquida, por ejemplo "2026-03". */
+  periodo: string
+  fecha: string
+  descripcion: string
+  monto: number
+  rubro: RubroGasto
+  tipo: TipoGasto
+  pagador: PagadorGasto
+  proveedorId: number | null
+  proveedorNombre: string | null
+  comprobanteNombre: string | null
 }

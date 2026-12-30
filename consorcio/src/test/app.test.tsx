@@ -146,11 +146,87 @@ it('si la API rechaza el alta, el diálogo queda abierto con el motivo', async (
   expect(screen.getByLabelText('Nombre')).toHaveValue('Leo')
 })
 
+const expense = (id: number, monto: number) => ({
+  id,
+  periodo: month,
+  fecha: `${month}-01`,
+  descripcion: `Gasto ${id}`,
+  monto,
+  rubro: 'OTROS',
+  tipo: 'ORDINARIO',
+  pagador: 'INQUILINO',
+  proveedorId: null,
+  proveedorNombre: null,
+  comprobanteNombre: null,
+})
+
+it('carga un gasto del mes y le adjunta el comprobante', async () => {
+  const user = userEvent.setup()
+  const old = { ...expense(1, 500), descripcion: 'De otro mes', periodo: shiftPeriod(month, -1) }
+  const expenses: object[] = [old]
+  const { calls } = renderApp('/gastos', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /liquidaciones': [],
+    'GET /providers': pageOf({ id: 8, nombre: 'Ascensores Sur' }),
+    'GET /expenses': () => pageOf(...expenses),
+    'POST /expenses': () => {
+      expenses.push({ ...expense(2, 1500.5), descripcion: 'Abono ascensor' })
+      return expenses[1]
+    },
+    'POST /expenses/2/receipt': fail(400, 'El archivo debe ser un PDF, JPG o PNG'),
+  })
+  await user.click(await screen.findByRole('button', { name: 'Nuevo gasto' }))
+  await user.type(screen.getByLabelText('Qué se pagó'), 'Abono ascensor')
+  await user.type(screen.getByLabelText('Monto ($)'), '1500.50')
+  await user.click(screen.getByRole('combobox', { name: 'Rubro' }))
+  await user.click(screen.getByRole('option', { name: 'Mantenimiento' }))
+  await user.click(screen.getByRole('combobox', { name: 'Proveedor' }))
+  await user.click(screen.getByRole('option', { name: 'Ascensores Sur' }))
+  await user.click(screen.getByRole('button', { name: 'Cargar gasto' }))
+  await user.click(
+    await screen.findByRole('button', { name: 'Adjuntar comprobante: Abono ascensor' }),
+  )
+  expect(screen.queryByText('De otro mes')).not.toBeInTheDocument()
+  expect(calls.find(({ method }) => method === 'POST')?.body).toEqual({
+    periodo: month,
+    fecha: today(),
+    descripcion: 'Abono ascensor',
+    monto: 1500.5,
+    rubro: 'MANTENIMIENTO',
+    proveedorId: 8,
+    tipo: 'ORDINARIO',
+    pagador: null,
+  })
+
+  await user.upload(
+    screen.getByLabelText('Archivo del comprobante'),
+    new File(['x'], 'factura.pdf', { type: 'application/pdf' }),
+  )
+  expect(await screen.findByText('El archivo debe ser un PDF, JPG o PNG')).toBeInTheDocument()
+})
+
+it('los gastos de un mes publicado no se pueden cambiar', async () => {
+  renderApp('/gastos', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /liquidaciones': [
+      { id: 1, periodo: month, estado: 'PUBLICADA', gastoComunMes: 500, totalPagar: 500 },
+    ],
+    'GET /providers': pageOf(),
+    'GET /expenses': pageOf(expense(1, 500)),
+  })
+  expect(await screen.findByText(/ya está publicado/)).toBeInTheDocument()
+  expect(await screen.findByText('Gasto 1')).toBeInTheDocument()
+  for (const name of ['Nuevo gasto', 'Editar: Gasto 1', 'Eliminar: Gasto 1']) {
+    expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  }
+})
+
 it('genera y publica la liquidación del mes', async () => {
   const user = userEvent.setup()
   let liquidacion: object | null = null
   const { calls } = renderApp('/liquidaciones', 'ADMIN', {
     'GET /consorcios': consorcios,
+    'GET /expenses': pageOf(expense(1, 700), expense(2, 300)),
     'GET /liquidaciones': [],
     [`GET /liquidaciones/${month}`]: () => liquidacion ?? fail(404, 'No encontrada'),
     [`GET /liquidaciones/${shiftPeriod(month, -1)}`]: fail(404, 'No encontrada'),
@@ -168,6 +244,10 @@ it('genera y publica la liquidación del mes', async () => {
             unidadFuncionalIdentificador: '1A',
             coeficienteAplicado: 1,
             expensaBaseCalculada: 1000,
+            totalOrdinarias: 800,
+            totalExtraordinarias: 200,
+            totalFondoReserva: 0,
+            totalPropietario: 200,
             totalInfraccionesMes: 200,
             totalAmenitiesMes: 0,
             totalPagar: 1200,
@@ -182,10 +262,10 @@ it('genera y publica la liquidación del mes', async () => {
     },
   })
   await user.click(await screen.findByRole('button', { name: 'Generar liquidación' }))
-  await user.type(screen.getByLabelText('Gasto común del mes ($)'), '1000')
   await user.click(screen.getByRole('button', { name: 'Generar borrador' }))
 
   await user.click(await screen.findByRole('button', { name: 'Publicar' }))
+  expect(screen.getByText(/^Extraordinaria/)).toHaveTextContent('200,00')
   await user.click(screen.getByRole('button', { name: 'Publicar liquidación' }))
   expect(await screen.findByText('Publicada')).toBeInTheDocument()
   await waitFor(() =>
@@ -193,7 +273,6 @@ it('genera y publica la liquidación del mes', async () => {
   )
   expect(calls.find(({ path }) => path.endsWith('/generar'))?.body).toEqual({
     periodo: month,
-    gastoComunMes: 1000,
   })
   expect(calls.find(({ path }) => path.endsWith('/publicar'))?.body).toEqual({
     generarPagosPendientes: true,
