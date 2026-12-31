@@ -1,28 +1,24 @@
 import { useState } from 'react'
-import { Box, Button, IconButton, Paper, Typography } from '@mui/material'
-import NextIcon from '@mui/icons-material/ChevronRight'
-import PreviousIcon from '@mui/icons-material/ChevronLeft'
+import { Box, Button, Paper, Typography } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { z } from 'zod'
 import { useActiveConsorcio } from '@/shared/lib/activeConsorcio'
 import { formatMoney, formatPercent, formatPeriod, shiftPeriod, today } from '@/shared/lib/format'
 import { getStatus, request } from '@/shared/lib/http'
-import { useAction } from '@/shared/lib/resources'
-import type { Liquidacion, LiquidacionResumen } from '@/shared/lib/types'
-import { requiredNumber, requiredText } from '@/shared/lib/validation'
+import { useAction, useResource } from '@/shared/lib/resources'
+import type { Liquidacion, LiquidacionUnidad } from '@/shared/lib/types'
+import { requiredText } from '@/shared/lib/validation'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { DataTable } from '@/shared/ui/DataTable'
 import { EmptyState, ErrorState, Loading } from '@/shared/ui/Feedback'
 import { Figure } from '@/shared/ui/Figure'
 import { FormDialog } from '@/shared/ui/FormDialog'
 import { PageHeader } from '@/shared/ui/PageHeader'
+import { PeriodPicker } from '@/shared/ui/PeriodPicker'
 import { StatusTag } from '@/shared/ui/StatusTag'
-
-const schema = z.object({
-  gastoComunMes: requiredNumber('Ingresá el gasto del mes').pipe(
-    z.number().nonnegative('No puede ser negativo'),
-  ),
-})
+import { expensaColumns } from './expensaColumns'
+import { useLiquidaciones } from './useLiquidaciones'
 
 const publishSchema = z.object({
   generarPagosPendientes: z.string().transform((value) => value === 'si'),
@@ -54,24 +50,21 @@ export function LiquidacionesPage() {
   })
   const { data: liquidacion } = query
 
-  const history = useQuery({
-    queryKey: ['liquidaciones', consorcioId],
-    queryFn: ({ signal }) =>
-      request<LiquidacionResumen[]>('GET', '/liquidaciones', { params: { consorcioId }, signal }),
-  })
+  const history = useLiquidaciones()
+
+  const expenses = useResource('/expenses')
 
   const generate = useAction({
-    run: (form: z.infer<typeof schema>) =>
+    run: () =>
       request('POST', '/liquidaciones/generar', {
         params: { consorcioId },
-        body: { ...form, periodo: period },
+        body: { periodo: period },
       }),
     success: 'Liquidación generada en borrador',
     invalidate: ['liquidaciones'],
   })
   const recalculate = useAction({
-    run: (form: z.infer<typeof schema>) =>
-      request('PUT', `/liquidaciones/${liquidacion?.id}`, { params: { consorcioId }, body: form }),
+    run: (id: number) => request('PUT', `/liquidaciones/${id}`, { params: { consorcioId } }),
     success: 'Borrador recalculado',
     invalidate: ['liquidaciones'],
   })
@@ -90,37 +83,17 @@ export function LiquidacionesPage() {
     invalidate: ['liquidaciones', '/payments', '/infractions'],
   })
 
+  const monthTotal = (expenses.data ?? [])
+    .filter(({ periodo }) => periodo === period)
+    .reduce((sum, { monto }) => sum + monto, 0)
   const total = liquidacion?.detalles.reduce((sum, unit) => sum + unit.totalPagar, 0) ?? 0
 
   return (
     <>
       <PageHeader
         title="Liquidaciones"
-        description="Reparte el gasto común del mes por coeficiente y suma multas y reservas."
-        actions={
-          <Box sx={{ display: 'flex', alignItems: 'center' }}>
-            <IconButton
-              aria-label="Mes anterior"
-              onClick={() => setPeriod((value) => shiftPeriod(value, -1))}
-            >
-              <PreviousIcon />
-            </IconButton>
-            <Typography
-              variant="h2"
-              component="p"
-              aria-live="polite"
-              sx={{ minWidth: 176, textAlign: 'center' }}
-            >
-              {periodName}
-            </Typography>
-            <IconButton
-              aria-label="Mes siguiente"
-              onClick={() => setPeriod((value) => shiftPeriod(value, 1))}
-            >
-              <NextIcon />
-            </IconButton>
-          </Box>
-        }
+        description="Reparte los gastos del mes por coeficiente y suma multas y reservas."
+        actions={<PeriodPicker period={period} onChange={setPeriod} />}
       />
 
       {liquidacion === undefined ? (
@@ -134,21 +107,37 @@ export function LiquidacionesPage() {
           <EmptyState
             title={`${periodName} no tiene liquidación`}
             action={
-              <Button variant="contained" onClick={() => setDialog('generate')}>
-                Generar liquidación
-              </Button>
+              expenses.data &&
+              (monthTotal > 0 ? (
+                <Button variant="contained" onClick={() => setDialog('generate')}>
+                  Generar liquidación
+                </Button>
+              ) : (
+                <Button component={Link} to="/gastos" variant="contained">
+                  Ir a gastos
+                </Button>
+              ))
             }
           >
-            Ingresá el gasto común del mes y se calcula cuánto paga cada unidad. Queda en borrador
-            hasta que la publiques.
+            {monthTotal > 0
+              ? `Hay ${formatMoney(monthTotal)} en gastos para repartir. Queda en borrador hasta que la publiques.`
+              : 'Primero cargá los gastos del mes: la liquidación reparte ese total entre las unidades.'}
           </EmptyState>
         </Paper>
       ) : (
         <>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, mb: 3 }}>
-            <Figure label="Gasto común" value={formatMoney(liquidacion.gastoComunMes)} />
+            <Figure label="Gastos del mes" value={formatMoney(liquidacion.gastoComunMes)} />
             <Figure label="Total a cobrar" value={formatMoney(total)} />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, ml: { md: 'auto' } }}>
+            <Box
+              sx={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: 2,
+                ml: { md: 'auto' },
+              }}
+            >
               <StatusTag status={liquidacion.estado} />
               {liquidacion.estado === 'BORRADOR' && (
                 <>
@@ -181,12 +170,7 @@ export function LiquidacionesPage() {
                 sortBy: (row) => row.coeficienteAplicado,
                 numeric: true,
               },
-              {
-                label: 'Expensa',
-                render: (row) => formatMoney(row.expensaBaseCalculada),
-                sortBy: (row) => row.expensaBaseCalculada,
-                numeric: true,
-              },
+              ...expensaColumns<LiquidacionUnidad>(),
               {
                 label: 'Multas',
                 render: (row) => formatMoney(row.totalInfraccionesMes),
@@ -229,7 +213,7 @@ export function LiquidacionesPage() {
               },
               { label: 'Estado', render: (row) => <StatusTag status={row.estado} /> },
               {
-                label: 'Gasto común',
+                label: 'Gastos',
                 render: (row) => formatMoney(row.gastoComunMes),
                 sortBy: (row) => row.gastoComunMes,
                 numeric: true,
@@ -260,28 +244,25 @@ export function LiquidacionesPage() {
       )}
 
       {dialog === 'generate' && (
-        <FormDialog
-          title={`Generar liquidación de ${periodName.toLowerCase()}`}
-          description="Queda en borrador: podés recalcularla o anularla hasta que la publiques."
-          schema={schema}
-          fields={[{ name: 'gastoComunMes', label: 'Gasto común del mes ($)', type: 'number' }]}
-          defaultValues={{ gastoComunMes: '' }}
-          submitLabel="Generar borrador"
-          onSubmit={generate.mutateAsync}
+        <ConfirmDialog
+          title={`¿Generar la liquidación de ${periodName.toLowerCase()}?`}
+          confirmLabel="Generar borrador"
+          onConfirm={() => generate.mutateAsync(undefined)}
           onClose={closeDialog}
-        />
+        >
+          Se reparten {formatMoney(monthTotal)} en gastos. Podés recalcularla o anularla hasta que
+          la publiques.
+        </ConfirmDialog>
       )}
       {dialog === 'recalculate' && liquidacion && (
-        <FormDialog
-          title="Recalcular el borrador"
-          description="Vuelve a calcular todo con las unidades, multas y reservas que hay ahora."
-          schema={schema}
-          fields={[{ name: 'gastoComunMes', label: 'Gasto común del mes ($)', type: 'number' }]}
-          defaultValues={{ gastoComunMes: String(liquidacion.gastoComunMes) }}
-          submitLabel="Recalcular"
-          onSubmit={recalculate.mutateAsync}
+        <ConfirmDialog
+          title="¿Recalcular el borrador?"
+          confirmLabel="Recalcular"
+          onConfirm={() => recalculate.mutateAsync(liquidacion.id)}
           onClose={closeDialog}
-        />
+        >
+          Se vuelve a calcular todo con los gastos, unidades, multas y reservas que hay ahora.
+        </ConfirmDialog>
       )}
       {dialog === 'discard' && liquidacion && (
         <ConfirmDialog

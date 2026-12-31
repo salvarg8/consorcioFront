@@ -56,6 +56,7 @@ src/
 | Pantalla                                     | ADMIN                 | ENCARGADO             | PROPIETARIO / INQUILINO |
 | -------------------------------------------- | --------------------- | --------------------- | ----------------------- |
 | Inicio                                       | Cobranza y pendientes | Cobranza y pendientes | Bienvenida              |
+| Gastos, Proveedores                          | Si                    | Solo consulta         | No                      |
 | Liquidaciones, Pagos, Reservas, Infracciones | Si                    | Si                    | No                      |
 | Mis expensas, Mis reservas, Mis multas       | No                    | No                    | Si                      |
 | Unidades, Usuarios                           | Si                    | Solo lectura          | No                      |
