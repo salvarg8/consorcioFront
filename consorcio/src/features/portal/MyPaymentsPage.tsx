@@ -1,5 +1,6 @@
 import { Box, Typography } from '@mui/material'
-import { expensaColumns, totalColumn } from '@/features/liquidaciones/expensaColumns'
+import { ExpensaPdfButton } from '@/features/liquidaciones/ExpensaPdfButton'
+import { chargesColumn, expensaColumns, totalColumn } from '@/features/liquidaciones/expensaColumns'
 import { AccountStatement } from '@/features/payments/AccountStatement'
 import { debtColumns, debtFilter } from '@/features/payments/debtColumns'
 import { formatMoney, formatPercent, formatPeriod, today } from '@/shared/lib/format'
@@ -67,18 +68,16 @@ export function MyPaymentsPage() {
               numeric: true,
             },
             ...expensaColumns<MiLiquidacion>(),
-            {
-              label: 'Multas',
-              render: (row) => formatMoney(row.totalInfraccionesMes),
-              numeric: true,
-            },
-            {
-              label: 'Reservas',
-              render: (row) => formatMoney(row.totalAmenitiesMes),
-              numeric: true,
-            },
+            chargesColumn<MiLiquidacion>(),
             totalColumn<MiLiquidacion>('Total'),
           ]}
+          actions={(row) => (
+            <ExpensaPdfButton
+              id={row.id}
+              period={row.periodo}
+              unit={row.unidadFuncionalIdentificador}
+            />
+          )}
           empty={{
             title: 'Todavía no hay liquidaciones',
             text: 'La administración no publicó ninguna para tu unidad.',

@@ -42,6 +42,29 @@ export function expensaColumns<T extends Breakdown>(): Column<T>[] {
   ]
 }
 
+/** Multas y reservas del mes, juntas para que la tabla entre en pantalla. */
+export function chargesColumn<
+  T extends { totalInfraccionesMes: number; totalAmenitiesMes: number },
+>(): Column<T> {
+  const total = (row: T) => row.totalInfraccionesMes + row.totalAmenitiesMes
+  return {
+    label: 'Otros cargos',
+    render: (row) => (
+      <>
+        {formatMoney(total(row))}
+        <Lines
+          lines={[
+            row.totalInfraccionesMes ? `Multas ${formatMoney(row.totalInfraccionesMes)}` : '',
+            row.totalAmenitiesMes ? `Reservas ${formatMoney(row.totalAmenitiesMes)}` : '',
+          ].filter(Boolean)}
+        />
+      </>
+    ),
+    sortBy: total,
+    numeric: true,
+  }
+}
+
 /** Total del mes; abajo, lo que la unidad ya debía o tenía a favor, que va aparte. */
 export function totalColumn<T extends { totalPagar: number; saldoAnterior: number | null }>(
   label: string,

@@ -270,6 +270,9 @@ it('genera y publica la liquidación del mes', async () => {
   expect(screen.getByText(/^Debía/)).toHaveTextContent('350,00')
   await user.click(screen.getByRole('button', { name: 'Publicar liquidación' }))
   expect(await screen.findByText('Publicada')).toBeInTheDocument()
+  expect(
+    await screen.findByRole('button', { name: `Descargar PDF: ${month}, unidad 1A` }),
+  ).toBeInTheDocument()
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Publicar' })).not.toBeInTheDocument(),
   )
