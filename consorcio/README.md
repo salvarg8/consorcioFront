@@ -33,6 +33,10 @@ VITE_DEV_PROXY_TARGET=http://localhost:8080
 VITE_APP_NAME=Consorcio ERP
 ```
 
+## Docker
+
+`Dockerfile` compila el sitio y lo sirve con Nginx, que manda `/api` al servicio `api`. Se levanta junto con la base y la API desde el repositorio del back, con `docker compose up -d --build`.
+
 ## Estructura
 
 ```text
