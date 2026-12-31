@@ -146,6 +146,26 @@ it('si la API rechaza el alta, el diálogo queda abierto con el motivo', async (
   expect(screen.getByLabelText('Nombre')).toHaveValue('Leo')
 })
 
+it('permite dejar una unidad sin inquilino', async () => {
+  const user = userEvent.setup()
+  const tenant = { ...makeUser('INQUILINO'), id: 6, nombre: 'Leo' }
+  const { calls } = renderApp('/unidades', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /units': pageOf({ ...unit(1, '1A', 1), inquilino: tenant }),
+    'GET /users': pageOf(tenant),
+    'DELETE /units/1/tenant': {},
+  })
+  await user.click(await screen.findByRole('button', { name: 'Asignar personas: 1A' }))
+  await user.click(await screen.findByRole('combobox', { name: 'Inquilino' }))
+  await user.click(screen.getByRole('option', { name: 'Sin asignar' }))
+  await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+  expect(await screen.findByText('Cambios guardados')).toBeInTheDocument()
+  expect(calls.filter(({ method }) => method !== 'GET').map(({ path }) => path)).toEqual([
+    '/units/1/tenant',
+  ])
+})
+
 const expense = (id: number, monto: number) => ({
   id,
   periodo: month,
