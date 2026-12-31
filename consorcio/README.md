@@ -75,7 +75,7 @@ El rol en el front solo define que se muestra; los permisos los controla el back
 
 - Base `/api/v1`. En desarrollo el proxy de Vite la redirige a `VITE_DEV_PROXY_TARGET`.
 - Cada pedido manda el consorcio elegido en el header `X-Consorcio-Id`.
-- Un 401 con sesion iniciada cierra la sesion y vuelve al login.
+- El token dura poco: ante un 401 se renueva con `/auth/refresh` y se repite el pedido. Si la API rechaza la renovacion, vuelve al login.
 - La API no filtra ni busca: los listados se traen completos y se filtran en el navegador.
 
 ## Identidad visual

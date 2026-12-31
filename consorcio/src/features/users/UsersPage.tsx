@@ -16,19 +16,17 @@ import { FormDialog } from '@/shared/ui/FormDialog'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { RowIconButton } from '@/shared/ui/RowIconButton'
 
-const password = z.string().min(8, 'Usá al menos 8 caracteres')
-const createSchema = z.object({
+const schema = z.object({
   nombre: requiredText('Ingresá el nombre'),
   apellido: requiredText('Ingresá el apellido'),
   email: requiredText('Ingresá el email').pipe(z.email('Revisá el formato del email')),
   rol: requiredText('Elegí un rol'),
-  password,
+  // Vacía: al crear se manda una invitación y al editar se conserva la actual.
+  password: z
+    .union([z.literal(''), z.string().min(8, 'Usá al menos 8 caracteres')])
+    .transform((value) => value || null),
 })
-const editSchema = createSchema.extend({
-  // Vacía: se conserva la contraseña actual.
-  password: z.union([z.literal(''), password]).transform((value) => value || null),
-})
-type UserForm = z.infer<typeof createSchema> | z.infer<typeof editSchema>
+type UserForm = z.infer<typeof schema>
 
 export function UsersPage() {
   const me = useCurrentUser()
@@ -105,9 +103,9 @@ export function UsersPage() {
         }}
       />
       {editing && (
-        <FormDialog<UserForm>
+        <FormDialog
           title={current ? 'Editar usuario' : 'Nuevo usuario'}
-          schema={current ? editSchema : createSchema}
+          schema={schema}
           fields={[
             { name: 'nombre', label: 'Nombre', half: true },
             { name: 'apellido', label: 'Apellido', half: true },
@@ -115,9 +113,11 @@ export function UsersPage() {
             { name: 'rol', label: 'Rol', options: toOptions(roleLabels), half: true },
             {
               name: 'password',
-              label: current ? 'Contraseña nueva' : 'Contraseña',
+              label: current ? 'Contraseña nueva' : 'Contraseña (opcional)',
               type: 'password',
-              helper: current ? 'Dejala vacía para no cambiarla' : 'Al menos 8 caracteres',
+              helper: current
+                ? 'Dejala vacía para no cambiarla'
+                : 'Vacía: le mandamos un email para que la elija',
               half: true,
             },
           ]}

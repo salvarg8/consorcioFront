@@ -5,6 +5,13 @@ export type EstadoReserva = 'PENDIENTE' | 'CONFIRMADA' | 'CANCELADA'
 export type EstadoInfraccion = 'PENDIENTE' | 'PAGADA' | 'ANULADA'
 export type EstadoLiquidacion = 'BORRADOR' | 'PUBLICADA'
 
+/** Respuesta de la API al ingresar, renovar la sesión o cambiar la contraseña. */
+export interface Sesion {
+  token: string
+  refreshToken: string
+  usuario: Usuario
+}
+
 export interface Usuario {
   id: number
   nombre: string

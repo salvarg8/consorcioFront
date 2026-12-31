@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Avatar, Box, Divider, IconButton, Menu, MenuItem, Typography } from '@mui/material'
 import { z } from 'zod'
-import { useAppDispatch, useCurrentUser } from '@/app/store'
-import { loggedOut, profileUpdated } from '@/app/store/session'
+import { useAppDispatch, useAppSelector, useCurrentUser } from '@/app/store'
+import { loggedIn, loggedOut, profileUpdated } from '@/app/store/session'
 import { fullName } from '@/shared/lib/format'
 import { request } from '@/shared/lib/http'
 import { roleLabels } from '@/shared/lib/labels'
-import type { Usuario } from '@/shared/lib/types'
+import type { Sesion, Usuario } from '@/shared/lib/types'
 import { requiredText } from '@/shared/lib/validation'
 import { FormDialog } from '@/shared/ui/FormDialog'
 import { useNotify } from '@/shared/ui/notify'
@@ -29,12 +29,21 @@ const passwordSchema = z
 export function UserMenu() {
   const usuario = useCurrentUser()
   const dispatch = useAppDispatch()
+  const refreshToken = useAppSelector((state) => state.session.refreshToken)
   const [anchor, setAnchor] = useState<HTMLElement | null>(null)
   const [dialog, setDialog] = useState<'profile' | 'password' | null>(null)
   const notify = useNotify()
   const openDialog = (next: 'profile' | 'password') => {
     setAnchor(null)
     setDialog(next)
+  }
+
+  const logout = () => {
+    // Si la API no responde, igual se sale en este dispositivo.
+    if (refreshToken) {
+      request('POST', '/auth/logout', { body: { refreshToken } }).catch(() => undefined)
+    }
+    dispatch(loggedOut())
   }
 
   return (
@@ -73,7 +82,7 @@ export function UserMenu() {
         <Divider />
         <MenuItem onClick={() => openDialog('profile')}>Editar mis datos</MenuItem>
         <MenuItem onClick={() => openDialog('password')}>Cambiar contraseña</MenuItem>
-        <MenuItem onClick={() => dispatch(loggedOut())}>Cerrar sesión</MenuItem>
+        <MenuItem onClick={logout}>Cerrar sesión</MenuItem>
       </Menu>
       {dialog === 'profile' && (
         <FormDialog
@@ -111,7 +120,11 @@ export function UserMenu() {
           defaultValues={{ actual: '', nueva: '', repetida: '' }}
           submitLabel="Cambiar contraseña"
           onSubmit={async ({ actual, nueva }) => {
-            await request('PUT', '/me/password', { body: { actual, nueva } })
+            // Las demás sesiones se cierran; esta sigue con la que devuelve la API.
+            const session = await request<Sesion>('PUT', '/me/password', {
+              body: { actual, nueva },
+            })
+            dispatch(loggedIn(session))
             notify('Contraseña actualizada')
           }}
           onClose={() => setDialog(null)}

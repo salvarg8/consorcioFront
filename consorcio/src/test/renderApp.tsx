@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { AppProviders } from '@/app/providers/AppProviders'
 import { routes } from '@/app/router/routes'
 import { createStore } from '@/app/store'
-import { emptySession } from '@/app/store/session'
+import { emptySession, type SessionState } from '@/app/store/session'
 import { client } from '@/shared/lib/http'
 import type { Consorcio, Rol, Usuario } from '@/shared/lib/types'
 
@@ -52,7 +52,12 @@ export const fail = (status: number, message: string) => new Failure(status, mes
 export const pageOf = (...content: unknown[]) => ({ content, totalPages: 1 })
 
 /** Reemplaza solo el transporte: interceptores, headers y manejo de errores son los reales. */
-export function renderApp(path: string, rol: Rol | null, api: Api) {
+export function renderApp(
+  path: string,
+  rol: Rol | null,
+  api: Api,
+  session: Partial<SessionState> = {},
+) {
   const calls: ApiCall[] = []
   client.defaults.adapter = async (config: InternalAxiosRequestConfig) => {
     const header: unknown = config.headers.get('X-Consorcio-Id')
@@ -80,7 +85,7 @@ export function renderApp(path: string, rol: Rol | null, api: Api) {
   }
 
   const store = createStore(
-    rol ? { ...emptySession, token: 'token', usuario: makeUser(rol) } : emptySession,
+    rol ? { ...emptySession, token: 'token', usuario: makeUser(rol), ...session } : emptySession,
   )
   const router = createMemoryRouter(routes, { initialEntries: [path] })
   render(

@@ -28,7 +28,11 @@ describe('sesión', () => {
     const user = userEvent.setup()
     const { calls } = renderApp('/pagos', null, {
       ...home,
-      'POST /auth/login': { token: 'nuevo', usuario: makeUser('ADMIN') },
+      'POST /auth/login': {
+        token: 'nuevo',
+        refreshToken: 'renovar',
+        usuario: makeUser('ADMIN'),
+      },
     })
     await user.type(await screen.findByLabelText('Email'), 'ana@test.com')
     await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
@@ -55,6 +59,89 @@ describe('sesión', () => {
     const { store } = renderApp('/', 'ADMIN', { 'GET /consorcios': fail(401, 'Vencida') })
     expect(await screen.findByText(/Tu sesión venció/)).toBeInTheDocument()
     expect(store.getState().session.token).toBeNull()
+  })
+})
+
+describe('renovación de la sesión', () => {
+  const renewed = { token: 'nuevo', refreshToken: 'renovar', usuario: makeUser('ADMIN') }
+
+  it('ante un token vencido la renueva una sola vez y repite los pedidos', async () => {
+    let valid = false
+    const orExpired = (reply: unknown) => () => (valid ? reply : fail(401, 'Vencida'))
+    const { calls, store } = renderApp(
+      '/',
+      'ADMIN',
+      {
+        ...Object.fromEntries(Object.entries(home).map(([key, value]) => [key, orExpired(value)])),
+        'POST /auth/refresh': () => {
+          valid = true
+          return renewed
+        },
+      },
+      { refreshToken: 'renovar' },
+    )
+    expect(await screen.findByRole('heading', { name: 'Torre Norte' })).toBeInTheDocument()
+    expect(store.getState().session.token).toBe('nuevo')
+    const renewals = calls.filter(({ path }) => path === '/auth/refresh')
+    expect(renewals.map(({ body }) => body)).toEqual([{ refreshToken: 'renovar' }])
+  })
+
+  it('si la API la rechaza vuelve al login', async () => {
+    renderApp(
+      '/',
+      'ADMIN',
+      { 'GET /consorcios': fail(401, 'Vencida'), 'POST /auth/refresh': fail(401, 'Vencida') },
+      { refreshToken: 'renovar' },
+    )
+    expect(await screen.findByText(/Tu sesión venció/)).toBeInTheDocument()
+  })
+
+  it('si la API no responde conserva la sesión', async () => {
+    const { calls, store } = renderApp(
+      '/',
+      'ADMIN',
+      { 'GET /consorcios': fail(401, 'Vencida'), 'POST /auth/refresh': fail(503, 'Caída') },
+      { refreshToken: 'renovar' },
+    )
+    await waitFor(() => expect(calls.some(({ path }) => path === '/auth/refresh')).toBe(true))
+    expect(store.getState().session.token).toBe('token')
+  })
+
+  it('al salir también la cierra en la API', async () => {
+    const user = userEvent.setup()
+    const { calls } = renderApp(
+      '/',
+      'ADMIN',
+      { ...home, 'POST /auth/logout': null },
+      { refreshToken: 'renovar' },
+    )
+    await user.click(await screen.findByRole('button', { name: 'Tu cuenta' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }))
+    expect(await screen.findByRole('button', { name: 'Ingresar' })).toBeInTheDocument()
+    expect(calls.at(-1)).toMatchObject({ path: '/auth/logout', body: { refreshToken: 'renovar' } })
+  })
+})
+
+describe('contraseña olvidada', () => {
+  it('pide el link desde el login', async () => {
+    const user = userEvent.setup()
+    const { calls } = renderApp('/login', null, { 'POST /auth/forgot-password': null })
+    await user.click(await screen.findByRole('link', { name: '¿Olvidaste tu contraseña?' }))
+    expect(await screen.findByRole('button', { name: 'Mandar link' })).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Email'), 'ana@test.com')
+    await user.click(screen.getByRole('button', { name: 'Mandar link' }))
+    expect(await screen.findByText(/Si el email está registrado/)).toBeInTheDocument()
+    expect(calls[0]?.body).toEqual({ email: 'ana@test.com' })
+  })
+
+  it('define la contraseña con el token del link', async () => {
+    const user = userEvent.setup()
+    const { calls } = renderApp('/nueva-clave#abc', null, { 'POST /auth/reset-password': null })
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'clave-nueva')
+    await user.type(screen.getByLabelText('Repetila'), 'clave-nueva')
+    await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }))
+    expect(await screen.findByText('Listo, ya podés ingresar.')).toBeInTheDocument()
+    expect(calls[0]?.body).toEqual({ token: 'abc', password: 'clave-nueva' })
   })
 })
 
@@ -490,7 +577,10 @@ it('un inquilino reserva para su unidad viendo los horarios ocupados', async () 
 
 it('no cambia la contraseña si la repetición no coincide', async () => {
   const user = userEvent.setup()
-  const { calls } = renderApp('/', 'ADMIN', { ...home, 'PUT /me/password': null })
+  const { calls } = renderApp('/', 'ADMIN', {
+    ...home,
+    'PUT /me/password': { token: 'nuevo', refreshToken: 'otro', usuario: makeUser('ADMIN') },
+  })
   await user.click(await screen.findByRole('button', { name: 'Tu cuenta' }))
   await user.click(screen.getByRole('menuitem', { name: 'Cambiar contraseña' }))
   await user.type(screen.getByLabelText('Contraseña actual'), 'clave-vieja')
