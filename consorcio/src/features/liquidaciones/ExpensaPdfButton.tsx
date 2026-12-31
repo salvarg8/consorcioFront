@@ -19,11 +19,7 @@ export function ExpensaPdfButton({ id, period, unit }: ExpensaPdfButtonProps) {
   const handleClick = async () => {
     setLoading(true)
     try {
-      await download(
-        `/liquidaciones/unidades/${id}/pdf`,
-        consorcioId,
-        `expensas-${period}-${unit}.pdf`,
-      )
+      await download(`/settlements/units/${id}/pdf`, consorcioId, `expensas-${period}-${unit}.pdf`)
     } catch {
       notify('No se pudo descargar el PDF. Probá de nuevo.', 'error')
     } finally {

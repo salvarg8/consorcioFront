@@ -9,6 +9,6 @@ export function useLiquidaciones() {
   return useQuery({
     queryKey: ['liquidaciones', consorcioId],
     queryFn: ({ signal }) =>
-      request<LiquidacionResumen[]>('GET', '/liquidaciones', { params: { consorcioId }, signal }),
+      request<LiquidacionResumen[]>('GET', '/settlements', { params: { consorcioId }, signal }),
   })
 }

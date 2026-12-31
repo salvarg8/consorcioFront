@@ -39,7 +39,7 @@ export function LiquidacionesPage() {
     queryKey: ['liquidaciones', consorcioId, period],
     queryFn: async ({ signal }) => {
       try {
-        return await request<Liquidacion>('GET', `/liquidaciones/${period}`, {
+        return await request<Liquidacion>('GET', `/settlements/${period}`, {
           params: { consorcioId },
           signal,
         })
@@ -57,7 +57,7 @@ export function LiquidacionesPage() {
 
   const generate = useAction({
     run: () =>
-      request('POST', '/liquidaciones/generar', {
+      request('POST', '/settlements/generate', {
         params: { consorcioId },
         body: { periodo: period },
       }),
@@ -65,18 +65,18 @@ export function LiquidacionesPage() {
     invalidate: ['liquidaciones'],
   })
   const recalculate = useAction({
-    run: (id: number) => request('PUT', `/liquidaciones/${id}`, { params: { consorcioId } }),
+    run: (id: number) => request('PUT', `/settlements/${id}`, { params: { consorcioId } }),
     success: 'Borrador recalculado',
     invalidate: ['liquidaciones'],
   })
   const discard = useAction({
-    run: (id: number) => request('DELETE', `/liquidaciones/${id}`, { params: { consorcioId } }),
+    run: (id: number) => request('DELETE', `/settlements/${id}`, { params: { consorcioId } }),
     success: 'Borrador anulado',
     invalidate: ['liquidaciones'],
   })
   const publish = useAction({
     run: ({ id, ...body }: z.infer<typeof publishSchema> & { id: number }) =>
-      request('POST', `/liquidaciones/${id}/publicar`, {
+      request('POST', `/settlements/${id}/publish`, {
         params: { consorcioId },
         body,
       }),
