@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
+  Alert,
   Box,
   Button,
   Paper,
@@ -12,16 +13,22 @@ import {
   Typography,
 } from '@mui/material'
 import { useQuery } from '@tanstack/react-query'
+import { z } from 'zod'
 import { Link, useParams } from 'react-router-dom'
 import { useCurrentUser } from '@/app/store'
 import { useActiveConsorcio } from '@/shared/lib/activeConsorcio'
 import { formatDate, formatMoney } from '@/shared/lib/format'
 import { request } from '@/shared/lib/http'
 import { medioPagoLabels } from '@/shared/lib/labels'
+import { ACCOUNT_KEYS, useAction } from '@/shared/lib/resources'
 import type { Cobro } from '@/shared/lib/types'
+import { requiredText } from '@/shared/lib/validation'
 import { ErrorState, Loading } from '@/shared/ui/Feedback'
+import { FormDialog } from '@/shared/ui/FormDialog'
 import { Figure } from '@/shared/ui/Figure'
 import { PageHeader } from '@/shared/ui/PageHeader'
+
+const voidSchema = z.object({ motivo: requiredText('Contá por qué se anula') })
 
 export function ReceiptPage() {
   const { id } = useParams()
@@ -32,6 +39,13 @@ export function ReceiptPage() {
     queryKey: ['/collections', consorcio.id, id],
     queryFn: ({ signal }) =>
       request<Cobro>('GET', `/collections/${id}`, { consorcioId: consorcio.id, signal }),
+  })
+  const [voiding, setVoiding] = useState(false)
+  const annul = useAction({
+    run: (body: z.infer<typeof voidSchema>, consorcioId) =>
+      request('POST', `/collections/${id}/void`, { consorcioId, body }),
+    success: 'Recibo anulado',
+    invalidate: ACCOUNT_KEYS,
   })
   if (!data) {
     return error ? <ErrorState error={error} onRetry={() => void refetch()} /> : <Loading />
@@ -49,12 +63,23 @@ export function ReceiptPage() {
             >
               Ver cuenta
             </Button>
+            {rol === 'ADMIN' && !data.anulacion && (
+              <Button color="error" onClick={() => setVoiding(true)}>
+                Anular
+              </Button>
+            )}
             <Button variant="contained" onClick={() => window.print()}>
               Imprimir
             </Button>
           </Box>
         }
       />
+      {data.anulacion && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          <strong>Recibo anulado</strong> el {formatDate(data.anulacion.fecha)} por{' '}
+          {data.anulacion.anuladoPor}. Motivo: {data.anulacion.motivo}
+        </Alert>
+      )}
       <Paper variant="outlined" sx={{ p: { xs: 2.5, sm: 4 } }}>
         <Typography variant="h2">{consorcio.nombre}</Typography>
         <Typography color="text.secondary" sx={{ mt: 0.5, mb: 3 }}>
@@ -101,6 +126,18 @@ export function ReceiptPage() {
           </Table>
         </TableContainer>
       </Paper>
+      {voiding && (
+        <FormDialog
+          title={`¿Anular el recibo N.º ${data.numero}?`}
+          description={`Los ${formatMoney(data.monto)} dejan de contar como pagados: la unidad vuelve a deber lo que cancelaban, con el interés que corresponda. El recibo queda visible como anulado. No se puede deshacer.`}
+          schema={voidSchema}
+          fields={[{ name: 'motivo', label: 'Motivo', type: 'multiline' }]}
+          defaultValues={{ motivo: '' }}
+          submitLabel="Anular recibo"
+          onSubmit={annul.mutateAsync}
+          onClose={() => setVoiding(false)}
+        />
+      )}
     </Box>
   )
 }

@@ -70,7 +70,7 @@ export function RegisterPaymentDialog({ unit, balance = 0, onClose }: RegisterPa
         <Alert severity="info" sx={{ mt: 2 }}>
           {unit && balance > 0 && `Hoy debe ${formatMoney(balance)} con intereses. `}
           Se cancela primero la deuda más vieja. Si paga de más, queda a favor para la próxima
-          expensa. No se puede deshacer.
+          expensa. Si te equivocás, la administración puede anular el recibo.
         </Alert>
       )}
     </FormDialog>

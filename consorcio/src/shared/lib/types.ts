@@ -171,12 +171,14 @@ export interface Cobro {
   imputaciones: { concepto: string; capital: number; interes: number }[]
   /** Parte que todavía no se aplicó a ninguna deuda. */
   aFavor: number
+  /** null si el recibo está vigente. */
+  anulacion: { fecha: string; motivo: string; anuladoPor: string } | null
 }
 
 export interface Movimiento {
   id: number
   fecha: string
-  tipo: 'DEUDA' | 'INTERES' | 'COBRO'
+  tipo: 'DEUDA' | 'INTERES' | 'COBRO' | 'ANULACION'
   concepto: string
   debe: number | null
   haber: number | null
