@@ -186,7 +186,7 @@ it('carga un gasto del mes y le adjunta el comprobante', async () => {
   const expenses: object[] = [old]
   const { calls } = renderApp('/gastos', 'ADMIN', {
     'GET /consorcios': consorcios,
-    'GET /liquidaciones': [],
+    'GET /settlements': [],
     'GET /providers': pageOf({ id: 8, nombre: 'Ascensores Sur' }),
     'GET /expenses': () => pageOf(...expenses),
     'POST /expenses': () => {
@@ -228,7 +228,7 @@ it('carga un gasto del mes y le adjunta el comprobante', async () => {
 it('los gastos de un mes publicado no se pueden cambiar', async () => {
   renderApp('/gastos', 'ADMIN', {
     'GET /consorcios': consorcios,
-    'GET /liquidaciones': [
+    'GET /settlements': [
       { id: 1, periodo: month, estado: 'PUBLICADA', gastoComunMes: 500, totalPagar: 500 },
     ],
     'GET /providers': pageOf(),
@@ -247,10 +247,10 @@ it('genera y publica la liquidación del mes', async () => {
   const { calls } = renderApp('/liquidaciones', 'ADMIN', {
     'GET /consorcios': consorcios,
     'GET /expenses': pageOf(expense(1, 700), expense(2, 300)),
-    'GET /liquidaciones': [],
-    [`GET /liquidaciones/${month}`]: () => liquidacion ?? fail(404, 'No encontrada'),
-    [`GET /liquidaciones/${shiftPeriod(month, -1)}`]: fail(404, 'No encontrada'),
-    'POST /liquidaciones/generar': () => {
+    'GET /settlements': [],
+    [`GET /settlements/${month}`]: () => liquidacion ?? fail(404, 'No encontrada'),
+    [`GET /settlements/${shiftPeriod(month, -1)}`]: fail(404, 'No encontrada'),
+    'POST /settlements/generate': () => {
       liquidacion = {
         id: 9,
         consorcioId: 1,
@@ -277,7 +277,7 @@ it('genera y publica la liquidación del mes', async () => {
       }
       return liquidacion
     },
-    'POST /liquidaciones/9/publicar': () => {
+    'POST /settlements/9/publish': () => {
       liquidacion = { ...liquidacion, estado: 'PUBLICADA' }
       return liquidacion
     },
@@ -296,10 +296,10 @@ it('genera y publica la liquidación del mes', async () => {
   await waitFor(() =>
     expect(screen.queryByRole('button', { name: 'Publicar' })).not.toBeInTheDocument(),
   )
-  expect(calls.find(({ path }) => path.endsWith('/generar'))?.body).toEqual({
+  expect(calls.find(({ path }) => path.endsWith('/generate'))?.body).toEqual({
     periodo: month,
   })
-  expect(calls.find(({ path }) => path.endsWith('/publicar'))?.body).toEqual({
+  expect(calls.find(({ path }) => path.endsWith('/publish'))?.body).toEqual({
     generarPagosPendientes: true,
     fechaVencimiento: `${shiftPeriod(month, 1)}-10`,
   })
@@ -407,7 +407,7 @@ it('un propietario ve la cuenta de su unidad y abre el recibo', async () => {
   renderApp('/mis-expensas', 'PROPIETARIO', {
     'GET /consorcios': consorcios,
     'GET /me/payments': pageOf(),
-    'GET /me/liquidaciones': pageOf(),
+    'GET /me/settlements': pageOf(),
     'GET /me/units': pageOf(unit(4, '4C', 1)),
     'GET /units/4/account': {
       unidadFuncionalId: 4,

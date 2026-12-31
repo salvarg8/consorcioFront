@@ -13,7 +13,7 @@ import { PageHeader } from '@/shared/ui/PageHeader'
 export function MyPaymentsPage() {
   const payments = useResource('/me/payments')
   const units = useResource('/me/units')
-  const liquidaciones = useResource('/me/liquidaciones')
+  const liquidaciones = useResource('/me/settlements')
   const now = today()
   return (
     <>

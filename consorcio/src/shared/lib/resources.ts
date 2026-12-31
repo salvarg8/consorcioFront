@@ -29,7 +29,7 @@ interface Resources {
   '/me/reservations': Reserva
   '/me/infractions': Infraccion
   '/me/payments': Pago
-  '/me/liquidaciones': MiLiquidacion
+  '/me/settlements': MiLiquidacion
 }
 
 export type ResourcePath = keyof Resources
