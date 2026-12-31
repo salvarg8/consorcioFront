@@ -30,6 +30,7 @@ export function AppLayout() {
       <Box
         sx={{
           display: { xs: 'none', lg: 'block' },
+          displayPrint: 'none',
           width: SIDEBAR_WIDTH,
           flexShrink: 0,
           position: 'sticky',
@@ -52,6 +53,7 @@ export function AppLayout() {
         <Box
           sx={{
             display: 'flex',
+            displayPrint: 'none',
             alignItems: 'center',
             gap: 1,
             minHeight: 68,

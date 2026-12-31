@@ -1,7 +1,7 @@
 import { Alert, Box, Button, Paper, Typography } from '@mui/material'
 import { Link } from 'react-router-dom'
 import { useCurrentUser } from '@/app/store'
-import { paymentStatus } from '@/features/payments/status'
+import { owed, paymentStatus } from '@/features/payments/status'
 import { useActiveConsorcio } from '@/shared/lib/activeConsorcio'
 import { formatDate, formatMoney, formatTime, today } from '@/shared/lib/format'
 import { useResource } from '@/shared/lib/resources'
@@ -100,7 +100,7 @@ function Overview() {
               paymentStatus(payment, now) === 'VENCIDO'
                 ? `Venció el ${formatDate(payment.fechaVencimiento)}`
                 : `Vence el ${formatDate(payment.fechaVencimiento)}`,
-            side: <strong>{formatMoney(payment.monto)}</strong>,
+            side: <strong>{formatMoney(owed(payment))}</strong>,
           }))}
         />
         <Section

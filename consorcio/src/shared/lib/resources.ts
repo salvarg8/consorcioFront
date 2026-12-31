@@ -4,6 +4,7 @@ import { useActiveConsorcio } from './activeConsorcio'
 import { fetchAll } from './http'
 import type {
   Amenity,
+  Cobro,
   Gasto,
   Infraccion,
   MiLiquidacion,
@@ -21,6 +22,7 @@ interface Resources {
   '/reservations': Reserva
   '/infractions': Infraccion
   '/payments': Pago
+  '/collections': Cobro
   '/providers': Proveedor
   '/expenses': Gasto
   '/me/units': Unidad
@@ -41,15 +43,18 @@ export function useResource<P extends ResourcePath>(path: P) {
   })
 }
 
-interface ActionOptions<V> {
-  run: (variables: V, consorcioId: number) => Promise<unknown>
+/** Consultas que cambian cuando una unidad suma una deuda o paga. */
+export const ACCOUNT_KEYS = ['/payments', '/collections', '/account', '/infractions']
+
+interface ActionOptions<V, R> {
+  run: (variables: V, consorcioId: number) => Promise<R>
   success: string
   /** Primer elemento de las claves de consulta que quedan desactualizadas. */
   invalidate: string[]
 }
 
 /** Acción sobre el consorcio activo: avisa al terminar y refresca lo que cambió. */
-export function useAction<V>({ run, success, invalidate }: ActionOptions<V>) {
+export function useAction<V, R>({ run, success, invalidate }: ActionOptions<V, R>) {
   const { id } = useActiveConsorcio()
   const queryClient = useQueryClient()
   const notify = useNotify()

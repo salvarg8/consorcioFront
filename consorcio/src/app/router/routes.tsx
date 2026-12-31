@@ -28,6 +28,10 @@ export const routes: RouteObject[] = [
                 '/amenities',
                 async () => (await import('@/features/amenities/AmenitiesPage')).AmenitiesPage,
               ),
+              page(
+                '/recibos/:id',
+                async () => (await import('@/features/payments/ReceiptPage')).ReceiptPage,
+              ),
               {
                 element: <RequireRole roles={['PROPIETARIO', 'INQUILINO']} />,
                 children: [
@@ -53,6 +57,10 @@ export const routes: RouteObject[] = [
                   page(
                     '/unidades',
                     async () => (await import('@/features/units/UnitsPage')).UnitsPage,
+                  ),
+                  page(
+                    '/unidades/:id/cuenta',
+                    async () => (await import('@/features/payments/AccountPage')).AccountPage,
                   ),
                   page(
                     '/usuarios',

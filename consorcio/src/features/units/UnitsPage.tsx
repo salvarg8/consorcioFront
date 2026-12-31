@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Alert, Button } from '@mui/material'
+import AccountIcon from '@mui/icons-material/ReceiptLongOutlined'
 import DeleteIcon from '@mui/icons-material/DeleteOutlined'
 import EditIcon from '@mui/icons-material/EditOutlined'
 import PersonIcon from '@mui/icons-material/PersonAddAltOutlined'
+import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useCurrentUser } from '@/app/store'
 import { formatPercent, fullName } from '@/shared/lib/format'
@@ -33,6 +35,7 @@ type UnitForm = z.infer<typeof schema>
 
 export function UnitsPage() {
   const canEdit = useCurrentUser().rol === 'ADMIN'
+  const navigate = useNavigate()
   const query = useResource('/units')
   const [editing, setEditing] = useState<Unidad | 'new' | null>(null)
   const [assigning, setAssigning] = useState<Unidad | null>(null)
@@ -108,33 +111,42 @@ export function UnitsPage() {
             render: (row) => (row.inquilino ? fullName(row.inquilino) : 'Sin inquilino'),
           },
         ]}
-        {...(canEdit && {
-          actions: (row: Unidad) => (
-            <>
-              <RowIconButton
-                label="Asignar personas"
-                target={row.identificador}
-                onClick={() => setAssigning(row)}
-              >
-                <PersonIcon fontSize="small" />
-              </RowIconButton>
-              <RowIconButton
-                label="Editar"
-                target={row.identificador}
-                onClick={() => setEditing(row)}
-              >
-                <EditIcon fontSize="small" />
-              </RowIconButton>
-              <RowIconButton
-                label="Eliminar"
-                target={row.identificador}
-                onClick={() => setDeleting(row)}
-              >
-                <DeleteIcon fontSize="small" />
-              </RowIconButton>
-            </>
-          ),
-        })}
+        actions={(row) => (
+          <>
+            <RowIconButton
+              label="Cuenta corriente"
+              target={row.identificador}
+              onClick={() => void navigate(`/unidades/${row.id}/cuenta`)}
+            >
+              <AccountIcon fontSize="small" />
+            </RowIconButton>
+            {canEdit && (
+              <>
+                <RowIconButton
+                  label="Asignar personas"
+                  target={row.identificador}
+                  onClick={() => setAssigning(row)}
+                >
+                  <PersonIcon fontSize="small" />
+                </RowIconButton>
+                <RowIconButton
+                  label="Editar"
+                  target={row.identificador}
+                  onClick={() => setEditing(row)}
+                >
+                  <EditIcon fontSize="small" />
+                </RowIconButton>
+                <RowIconButton
+                  label="Eliminar"
+                  target={row.identificador}
+                  onClick={() => setDeleting(row)}
+                >
+                  <DeleteIcon fontSize="small" />
+                </RowIconButton>
+              </>
+            )}
+          </>
+        )}
         empty={{
           title: 'No hay unidades',
           text: 'Cargá los departamentos y locales del edificio con su coeficiente.',

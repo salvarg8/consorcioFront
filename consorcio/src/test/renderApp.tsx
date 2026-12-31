@@ -26,6 +26,7 @@ export const makeConsorcio = (id: number, nombre: string): Consorcio => ({
   cuit: '30-12345678-9',
   activo: true,
   administracionId: 7,
+  interesMensualMora: 0,
 })
 
 export interface ApiCall {

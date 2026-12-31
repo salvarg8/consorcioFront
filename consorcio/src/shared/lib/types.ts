@@ -23,6 +23,8 @@ export interface Consorcio {
   cuit: string | null
   activo: boolean
   administracionId: number
+  /** Porcentaje mensual por mora: 3 es 3 %. */
+  interesMensualMora: number
 }
 
 export interface Unidad {
@@ -88,6 +90,10 @@ export interface Pago {
   concepto: string
   descripcion: string | null
   monto: number
+  /** Capital que falta pagar. */
+  saldo: number
+  /** Interés por mora a hoy que falta pagar. */
+  interes: number
   fechaVencimiento: string
   estado: EstadoPago
   fechaPago: string | null
@@ -108,6 +114,8 @@ export interface LiquidacionUnidad {
   totalInfraccionesMes: number
   totalAmenitiesMes: number
   totalPagar: number
+  /** Lo que ya debía la unidad (negativo: a favor); no está sumado en totalPagar. */
+  saldoAnterior: number | null
 }
 
 export interface Liquidacion {
@@ -143,6 +151,47 @@ export interface MiLiquidacion {
   totalInfraccionesMes: number
   totalAmenitiesMes: number
   totalPagar: number
+  /** Lo que ya debía la unidad (negativo: a favor); no está sumado en totalPagar. */
+  saldoAnterior: number | null
+}
+
+export type MedioPago = 'EFECTIVO' | 'TRANSFERENCIA' | 'DEPOSITO' | 'CHEQUE' | 'TARJETA' | 'OTRO'
+
+/** Pago recibido de una unidad; su número es el del recibo. */
+export interface Cobro {
+  id: number
+  numero: number
+  unidadFuncionalId: number
+  unidadFuncionalIdentificador: string
+  fecha: string
+  monto: number
+  medio: MedioPago
+  observaciones: string | null
+  registradoPor: string
+  imputaciones: { concepto: string; capital: number; interes: number }[]
+  /** Parte que todavía no se aplicó a ninguna deuda. */
+  aFavor: number
+}
+
+export interface Movimiento {
+  id: number
+  fecha: string
+  tipo: 'DEUDA' | 'INTERES' | 'COBRO'
+  concepto: string
+  debe: number | null
+  haber: number | null
+  saldo: number
+  cobroId: number | null
+}
+
+export interface EstadoCuenta {
+  unidadFuncionalId: number
+  unidadFuncionalIdentificador: string
+  /** Negativo: la unidad tiene saldo a favor. */
+  saldo: number
+  /** Parte del saldo que es interés por mora. */
+  interes: number
+  movimientos: Movimiento[]
 }
 
 export interface HorarioOcupado {

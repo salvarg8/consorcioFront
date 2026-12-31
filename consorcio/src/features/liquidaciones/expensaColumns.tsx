@@ -42,6 +42,31 @@ export function expensaColumns<T extends Breakdown>(): Column<T>[] {
   ]
 }
 
+/** Total del mes; abajo, lo que la unidad ya debía o tenía a favor, que va aparte. */
+export function totalColumn<T extends { totalPagar: number; saldoAnterior: number | null }>(
+  label: string,
+): Column<T> {
+  return {
+    label,
+    render: ({ totalPagar, saldoAnterior }) => (
+      <>
+        <strong>{formatMoney(totalPagar)}</strong>
+        {saldoAnterior !== null && saldoAnterior !== 0 && (
+          <Lines
+            lines={[
+              saldoAnterior > 0
+                ? `Debía ${formatMoney(saldoAnterior)}`
+                : `Tenía a favor ${formatMoney(-saldoAnterior)}`,
+            ]}
+          />
+        )}
+      </>
+    ),
+    sortBy: (row) => row.totalPagar,
+    numeric: true,
+  }
+}
+
 function detail(row: Breakdown): string[] {
   const { totalExtraordinarias: extra, totalFondoReserva: reserve } = row
   if (!extra && !reserve) return [] // Todo ordinario: el desglose repetiría el total.

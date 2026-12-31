@@ -1,18 +1,22 @@
 import { useState } from 'react'
-import { Button } from '@mui/material'
+import { Box, Button, Tab, Tabs } from '@mui/material'
+import AccountIcon from '@mui/icons-material/ReceiptLongOutlined'
+import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
-import { formatDate, formatMoney, today } from '@/shared/lib/format'
+import { today } from '@/shared/lib/format'
 import { request } from '@/shared/lib/http'
 import { unitOptions } from '@/shared/lib/options'
-import { useAction, useResource } from '@/shared/lib/resources'
+import { ACCOUNT_KEYS, useAction, useResource } from '@/shared/lib/resources'
 import type { Pago } from '@/shared/lib/types'
 import { optionalText, requiredId, requiredNumber, requiredText } from '@/shared/lib/validation'
-import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { DataTable } from '@/shared/ui/DataTable'
 import { FormDialog } from '@/shared/ui/FormDialog'
 import { PageHeader } from '@/shared/ui/PageHeader'
-import { StatusTag } from '@/shared/ui/StatusTag'
-import { paymentStatus } from './status'
+import { RowIconButton } from '@/shared/ui/RowIconButton'
+import { CollectionsTable } from './CollectionsTable'
+import { debtColumns, debtFilter } from './debtColumns'
+import { RegisterPaymentDialog } from './RegisterPaymentDialog'
+import { owed } from './status'
 
 const schema = z.object({
   unidadFuncionalId: requiredId('Elegí una unidad'),
@@ -23,95 +27,91 @@ const schema = z.object({
 })
 
 export function PaymentsPage() {
+  const navigate = useNavigate()
   const query = useResource('/payments')
   const units = useResource('/units')
   const [creating, setCreating] = useState(false)
-  const [paying, setPaying] = useState<Pago | null>(null)
+  const [paying, setPaying] = useState<Pago | 'any' | null>(null)
+  const [tab, setTab] = useState<'debts' | 'receipts'>('debts')
   const now = today()
 
   const create = useAction({
     run: (body: z.infer<typeof schema>, consorcioId) =>
       request('POST', '/payments', { consorcioId, body }),
-    success: 'Pago pendiente creado',
-    invalidate: ['/payments'],
-  })
-  const pay = useAction({
-    run: (id: number, consorcioId) => request('PATCH', `/payments/${id}/pay`, { consorcioId }),
-    success: 'Pago registrado',
-    invalidate: ['/payments', '/infractions'],
+    success: 'Deuda cargada',
+    invalidate: ACCOUNT_KEYS,
   })
 
-  const newButton = (
-    <Button variant="contained" onClick={() => setCreating(true)}>
-      Nuevo pago pendiente
-    </Button>
-  )
+  const unitBalance = (unitId: number) =>
+    (query.data ?? [])
+      .filter(({ unidadFuncionalId }) => unidadFuncionalId === unitId)
+      .reduce((sum, debt) => sum + owed(debt), 0)
 
-  return (
-    <>
-      <PageHeader
-        title="Pagos"
-        description="Lo que debe cada unidad. Al publicar una liquidación, las expensas se cargan solas."
-        actions={newButton}
-      />
-      <DataTable
-        label="Pagos"
-        query={query}
-        searchLabel="Buscar por unidad o concepto"
-        searchText={(row) =>
-          `${row.unidadFuncionalIdentificador} ${row.concepto} ${row.descripcion ?? ''}`
-        }
-        filter={{
-          label: 'Estado',
-          options: [
-            { value: 'PENDIENTE', label: 'Pendiente' },
-            { value: 'VENCIDO', label: 'Vencido' },
-            { value: 'PAGADO', label: 'Pagado' },
-          ],
-          valueOf: (row) => paymentStatus(row, now),
-        }}
-        columns={[
-          { label: 'Concepto', render: (row) => row.concepto, sortBy: (row) => row.concepto },
-          {
-            label: 'Unidad',
-            render: (row) => row.unidadFuncionalIdentificador,
-            sortBy: (row) => row.unidadFuncionalIdentificador,
-          },
-          {
-            label: 'Vencimiento',
-            render: (row) => formatDate(row.fechaVencimiento),
-            sortBy: (row) => row.fechaVencimiento,
-          },
-          {
-            label: 'Monto',
-            render: (row) => formatMoney(row.monto),
-            sortBy: (row) => row.monto,
-            numeric: true,
-          },
-          { label: 'Estado', render: (row) => <StatusTag status={paymentStatus(row, now)} /> },
-          {
-            label: 'Pagado el',
-            render: (row) => (row.fechaPago ? formatDate(row.fechaPago) : 'Sin pagar'),
-          },
-        ]}
-        actions={(row) =>
-          row.estado !== 'PAGADO' && (
+  const debtsTable = (
+    <DataTable
+      label="Deudas"
+      query={query}
+      searchLabel="Buscar por unidad o concepto"
+      searchText={(row) =>
+        `${row.unidadFuncionalIdentificador} ${row.concepto} ${row.descripcion ?? ''}`
+      }
+      filter={debtFilter(now)}
+      columns={debtColumns(now)}
+      actions={(row) => (
+        <>
+          {row.estado !== 'PAGADO' && (
             <Button
               onClick={() => setPaying(row)}
               aria-label={`Registrar pago: ${row.concepto}, unidad ${row.unidadFuncionalIdentificador}`}
             >
               Registrar pago
             </Button>
-          )
+          )}
+          <RowIconButton
+            label="Ver cuenta"
+            target={`unidad ${row.unidadFuncionalIdentificador}, ${row.concepto}`}
+            onClick={() => void navigate(`/unidades/${row.unidadFuncionalId}/cuenta`)}
+          >
+            <AccountIcon fontSize="small" />
+          </RowIconButton>
+        </>
+      )}
+      empty={{
+        title: 'No hay deudas',
+        text: 'Publicá una liquidación o cargá una deuda a mano.',
+      }}
+    />
+  )
+
+  return (
+    <>
+      <PageHeader
+        title="Pagos"
+        description="Lo que debe y lo que pagó cada unidad. Al publicar una liquidación, las expensas se cargan solas."
+        actions={
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+            <Button onClick={() => setCreating(true)}>Cargar deuda</Button>
+            <Button variant="contained" onClick={() => setPaying('any')}>
+              Registrar pago
+            </Button>
+          </Box>
         }
-        empty={{
-          title: 'No hay pagos',
-          text: 'Publicá una liquidación o cargá un pago pendiente a mano.',
-        }}
       />
+      <Tabs
+        value={tab}
+        onChange={(_, value: typeof tab) => setTab(value)}
+        aria-label="Pagos"
+        sx={{ mb: 2 }}
+      >
+        <Tab value="debts" label="Deudas" id="tab-debts" aria-controls="panel-pagos" />
+        <Tab value="receipts" label="Recibos" id="tab-receipts" aria-controls="panel-pagos" />
+      </Tabs>
+      <div role="tabpanel" id="panel-pagos" aria-labelledby={`tab-${tab}`}>
+        {tab === 'receipts' ? <CollectionsTable /> : debtsTable}
+      </div>
       {creating && (
         <FormDialog
-          title="Nuevo pago pendiente"
+          title="Cargar deuda"
           schema={schema}
           fields={[
             {
@@ -133,21 +133,22 @@ export function PaymentsPage() {
             monto: '',
             descripcion: '',
           }}
-          submitLabel="Crear pago pendiente"
+          submitLabel="Cargar deuda"
           onSubmit={create.mutateAsync}
           onClose={() => setCreating(false)}
         />
       )}
       {paying && (
-        <ConfirmDialog
-          title="¿Registrar el pago?"
-          confirmLabel="Registrar pago"
-          onConfirm={() => pay.mutateAsync(paying.id)}
+        <RegisterPaymentDialog
+          {...(paying !== 'any' && {
+            unit: {
+              id: paying.unidadFuncionalId,
+              identificador: paying.unidadFuncionalIdentificador,
+            },
+            balance: unitBalance(paying.unidadFuncionalId),
+          })}
           onClose={() => setPaying(null)}
-        >
-          {paying.concepto}, unidad {paying.unidadFuncionalIdentificador}, por{' '}
-          {formatMoney(paying.monto)}. Queda como pagado con fecha de hoy y no se puede deshacer.
-        </ConfirmDialog>
+        />
       )}
     </>
   )

@@ -5,10 +5,11 @@ import EditIcon from '@mui/icons-material/EditOutlined'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
 import { useActiveConsorcio } from '@/shared/lib/activeConsorcio'
+import { formatPercent } from '@/shared/lib/format'
 import { request } from '@/shared/lib/http'
 import { useAction } from '@/shared/lib/resources'
 import type { Consorcio } from '@/shared/lib/types'
-import { requiredText } from '@/shared/lib/validation'
+import { requiredNumber, requiredText } from '@/shared/lib/validation'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { DataTable } from '@/shared/ui/DataTable'
 import { FormDialog } from '@/shared/ui/FormDialog'
@@ -22,6 +23,9 @@ const schema = z.object({
   cuit: requiredText('Ingresá el CUIT').regex(
     /^\d{2}-?\d{8}-?\d$/,
     'El CUIT tiene 11 números, por ejemplo 30-12345678-9',
+  ),
+  interesMensualMora: requiredNumber('Ingresá el interés; 0 si no se cobra').pipe(
+    z.number().min(0, 'No puede ser negativo').max(100, 'No puede ser mayor a 100'),
   ),
 })
 type ConsorcioForm = z.infer<typeof schema>
@@ -42,7 +46,7 @@ export function ConsorciosPage() {
         ? request('PUT', `/consorcios/${current.id}`, { body: form })
         : request('POST', '/consorcios', { body: { ...form, administracionId } }),
     success: current ? 'Consorcio actualizado' : 'Consorcio creado',
-    invalidate: ['consorcios'],
+    invalidate: ['consorcios', '/payments', '/account'],
   })
   const remove = useAction({
     run: (id: number) => request('DELETE', `/consorcios/${id}`),
@@ -76,6 +80,12 @@ export function ConsorciosPage() {
             sortBy: (row) => row.ciudad ?? '',
           },
           { label: 'CUIT', render: (row) => row.cuit || 'Sin CUIT' },
+          {
+            label: 'Mora mensual',
+            render: (row) =>
+              row.interesMensualMora > 0 ? formatPercent(row.interesMensualMora / 100) : 'No cobra',
+            numeric: true,
+          },
         ]}
         actions={(row) => (
           <>
@@ -98,12 +108,20 @@ export function ConsorciosPage() {
             { name: 'direccion', label: 'Dirección' },
             { name: 'ciudad', label: 'Ciudad', half: true },
             { name: 'cuit', label: 'CUIT', half: true },
+            {
+              name: 'interesMensualMora',
+              label: 'Interés mensual por mora (%)',
+              type: 'number',
+              helper:
+                'Se cobra por día de atraso, sobre el capital. Si lo cambiás, rige desde hoy; lo ya acumulado no cambia.',
+            },
           ]}
           defaultValues={{
             nombre: current?.nombre ?? '',
             direccion: current?.direccion ?? '',
             ciudad: current?.ciudad ?? '',
             cuit: current?.cuit ?? '',
+            interesMensualMora: String(current?.interesMensualMora ?? 0),
           }}
           submitLabel={current ? 'Guardar cambios' : 'Crear consorcio'}
           onSubmit={save.mutateAsync}

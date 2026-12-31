@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { useActiveConsorcio } from '@/shared/lib/activeConsorcio'
 import { formatMoney, formatPercent, formatPeriod, shiftPeriod, today } from '@/shared/lib/format'
 import { getStatus, request } from '@/shared/lib/http'
-import { useAction, useResource } from '@/shared/lib/resources'
+import { ACCOUNT_KEYS, useAction, useResource } from '@/shared/lib/resources'
 import type { Liquidacion, LiquidacionUnidad } from '@/shared/lib/types'
 import { requiredText } from '@/shared/lib/validation'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -17,7 +17,7 @@ import { FormDialog } from '@/shared/ui/FormDialog'
 import { PageHeader } from '@/shared/ui/PageHeader'
 import { PeriodPicker } from '@/shared/ui/PeriodPicker'
 import { StatusTag } from '@/shared/ui/StatusTag'
-import { expensaColumns } from './expensaColumns'
+import { expensaColumns, totalColumn } from './expensaColumns'
 import { useLiquidaciones } from './useLiquidaciones'
 
 const publishSchema = z.object({
@@ -80,7 +80,7 @@ export function LiquidacionesPage() {
         body,
       }),
     success: 'Liquidación publicada',
-    invalidate: ['liquidaciones', '/payments', '/infractions'],
+    invalidate: ['liquidaciones', ...ACCOUNT_KEYS],
   })
 
   const monthTotal = (expenses.data ?? [])
@@ -183,12 +183,7 @@ export function LiquidacionesPage() {
                 sortBy: (row) => row.totalAmenitiesMes,
                 numeric: true,
               },
-              {
-                label: 'Total a pagar',
-                render: (row) => <strong>{formatMoney(row.totalPagar)}</strong>,
-                sortBy: (row) => row.totalPagar,
-                numeric: true,
-              },
+              totalColumn<LiquidacionUnidad>('Total a pagar'),
             ]}
             empty={{ title: 'Sin detalle', text: 'Esta liquidación no tiene unidades.' }}
           />
@@ -283,10 +278,10 @@ export function LiquidacionesPage() {
           fields={[
             {
               name: 'generarPagosPendientes',
-              label: 'Pagos pendientes',
+              label: 'Deudas',
               options: [
-                { value: 'si', label: 'Crear uno por unidad' },
-                { value: 'no', label: 'No crearlos' },
+                { value: 'si', label: 'Cargar una por unidad' },
+                { value: 'no', label: 'No cargarlas' },
               ],
               half: true,
             },
