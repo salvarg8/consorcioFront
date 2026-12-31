@@ -10,10 +10,11 @@ const schema = z.object({ propietario: z.string(), inquilino: z.string() })
 function peopleOptions(users: Usuario[], rol: Rol, assigned: Usuario | null) {
   const people = users.filter((user) => user.rol === rol && user.id !== assigned?.id)
   // Quien ya está asignado tiene que figurar aunque haya cambiado de rol.
-  return (assigned ? [assigned, ...people] : people).map((user) => ({
-    value: user.id,
+  const options = (assigned ? [assigned, ...people] : people).map((user) => ({
+    value: String(user.id),
     label: `${fullName(user)} (${user.email})`,
   }))
+  return assigned ? [{ value: '', label: 'Sin asignar' }, ...options] : options
 }
 
 export function AssignPeopleDialog({ unit, onClose }: { unit: Unidad; onClose: () => void }) {
@@ -21,16 +22,17 @@ export function AssignPeopleDialog({ unit, onClose }: { unit: Unidad; onClose: (
   const assign = useAction({
     run: async (form: z.infer<typeof schema>, consorcioId) => {
       const changes = [
-        ['assign-owner', form.propietario, unit.propietario],
-        ['assign-tenant', form.inquilino, unit.inquilino],
+        ['owner', form.propietario, unit.propietario],
+        ['tenant', form.inquilino, unit.inquilino],
       ] as const
-      for (const [action, userId, assigned] of changes) {
-        if (userId && userId !== String(assigned?.id)) {
-          await request('PATCH', `/units/${unit.id}/${action}/${userId}`, { consorcioId })
-        }
+      for (const [role, userId, assigned] of changes) {
+        if (userId === String(assigned?.id ?? '')) continue
+        await (userId
+          ? request('PATCH', `/units/${unit.id}/assign-${role}/${userId}`, { consorcioId })
+          : request('DELETE', `/units/${unit.id}/${role}`, { consorcioId }))
       }
     },
-    success: 'Personas asignadas',
+    success: 'Cambios guardados',
     invalidate: ['/units'],
   })
 
