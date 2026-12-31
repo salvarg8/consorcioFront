@@ -1,0 +1,267 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { shiftPeriod, today } from '@/shared/lib/format'
+import { fail, makeConsorcio, makeUser, pageOf, renderApp, type Api } from './renderApp'
+
+const month = today().slice(0, 7)
+const consorcios = [makeConsorcio(1, 'Torre Norte'), makeConsorcio(2, 'Torre Sur')]
+const unit = (id: number, identificador: string, coeficiente: number) => ({
+  id,
+  identificador,
+  coeficiente,
+  piso: 1,
+  descripcion: null,
+  activa: true,
+  consorcioId: 1,
+  propietario: null,
+  inquilino: null,
+})
+const home: Api = {
+  'GET /consorcios': consorcios,
+  'GET /payments': pageOf(),
+  'GET /reservations': pageOf(),
+  'GET /infractions': pageOf(),
+}
+
+describe('sesión', () => {
+  it('sin sesión lleva al login y, al ingresar, muestra el inicio', async () => {
+    const user = userEvent.setup()
+    const { calls } = renderApp('/pagos', null, {
+      ...home,
+      'POST /auth/login': { token: 'nuevo', usuario: makeUser('ADMIN') },
+    })
+    await user.type(await screen.findByLabelText('Email'), 'ana@test.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'secreta123')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    expect(await screen.findByRole('heading', { name: 'Torre Norte' })).toBeInTheDocument()
+    expect(calls[0]?.body).toEqual({ email: 'ana@test.com', password: 'secreta123' })
+  })
+
+  it('con credenciales incorrectas muestra el mensaje de la API y sigue en el login', async () => {
+    const user = userEvent.setup()
+    renderApp('/login', null, {
+      'POST /auth/login': fail(401, 'Email o contraseña incorrectos'),
+    })
+    await user.type(await screen.findByLabelText('Email'), 'ana@test.com')
+    await user.type(screen.getByLabelText('Contraseña'), 'mala')
+    await user.click(screen.getByRole('button', { name: 'Ingresar' }))
+
+    expect(await screen.findByText('Email o contraseña incorrectos')).toBeInTheDocument()
+    expect(screen.queryByText(/sesión venció/)).not.toBeInTheDocument()
+  })
+
+  it('si la sesión vence, vuelve al login y lo explica', async () => {
+    const { store } = renderApp('/', 'ADMIN', { 'GET /consorcios': fail(401, 'Vencida') })
+    expect(await screen.findByText(/Tu sesión venció/)).toBeInTheDocument()
+    expect(store.getState().session.token).toBeNull()
+  })
+})
+
+describe('permisos', () => {
+  it('un propietario no ve ni abre las pantallas de gestión', async () => {
+    const { router } = renderApp('/usuarios', 'PROPIETARIO', {
+      'GET /consorcios': consorcios,
+      'GET /me/units': pageOf(),
+      'GET /me/payments': pageOf(),
+      'GET /me/reservations': pageOf(),
+    })
+    expect(await screen.findByRole('heading', { name: 'Hola, Ana' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/')
+    expect(screen.queryByRole('link', { name: 'Pagos' })).not.toBeInTheDocument()
+  })
+
+  it('un encargado ve las unidades pero no puede modificarlas', async () => {
+    renderApp('/unidades', 'ENCARGADO', {
+      'GET /consorcios': consorcios,
+      'GET /units': pageOf(unit(1, '1A', 1)),
+    })
+    expect(await screen.findByRole('cell', { name: '1A' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Nueva unidad' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Eliminar/ })).not.toBeInTheDocument()
+  })
+})
+
+it('al cambiar de consorcio pide los datos del elegido', async () => {
+  const user = userEvent.setup()
+  const { calls } = renderApp('/unidades', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /units': ({ consorcioId }: { consorcioId: string | undefined }) =>
+      pageOf(unit(1, consorcioId === '2' ? 'Sur-1' : 'Norte-1', 1)),
+  })
+  expect(await screen.findByRole('cell', { name: 'Norte-1' })).toBeInTheDocument()
+  await user.click(screen.getByRole('combobox', { name: 'Consorcio' }))
+  await user.click(screen.getByRole('option', { name: 'Torre Sur' }))
+
+  expect(await screen.findByRole('cell', { name: 'Sur-1' })).toBeInTheDocument()
+  expect(screen.queryByRole('cell', { name: 'Norte-1' })).not.toBeInTheDocument()
+  expect(calls.at(-1)?.consorcioId).toBe('2')
+})
+
+it('trae todas las páginas de un listado', async () => {
+  let page = 0
+  renderApp('/unidades', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /units': () => ({ content: [unit(++page, `U${page}`, 0.5)], totalPages: 2 }),
+  })
+  expect(await screen.findByRole('cell', { name: 'U1' })).toBeInTheDocument()
+  expect(screen.getByRole('cell', { name: 'U2' })).toBeInTheDocument()
+})
+
+it('valida y crea una unidad con los números convertidos', async () => {
+  const user = userEvent.setup()
+  const { calls } = renderApp('/unidades', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /units': pageOf(unit(1, '1A', 0.4)),
+    'POST /units': {},
+  })
+  expect(await screen.findByText(/coeficientes suman 40,00/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Nueva unidad' }))
+  const dialog = screen.getByRole('dialog')
+  await user.click(within(dialog).getByRole('button', { name: 'Crear unidad' }))
+  expect(await within(dialog).findByText('Ingresá el piso')).toBeInTheDocument()
+
+  await user.type(within(dialog).getByLabelText('Identificador'), '2B')
+  await user.type(within(dialog).getByLabelText('Piso'), '2')
+  await user.type(within(dialog).getByLabelText('Coeficiente'), '0.6')
+  await user.click(within(dialog).getByRole('button', { name: 'Crear unidad' }))
+
+  expect(await screen.findByText('Unidad creada')).toBeInTheDocument()
+  expect(calls.find(({ method }) => method === 'POST')).toMatchObject({
+    consorcioId: '1',
+    body: { identificador: '2B', piso: 2, coeficiente: 0.6, descripcion: null },
+  })
+})
+
+it('si la API rechaza el alta, el diálogo queda abierto con el motivo', async () => {
+  const user = userEvent.setup()
+  renderApp('/usuarios', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /users': pageOf({ ...makeUser('PROPIETARIO'), id: 5, nombre: 'Leo' }),
+    'PUT /users/5': fail(400, 'El nuevo email ya está en uso'),
+  })
+  await user.click(await screen.findByRole('button', { name: 'Editar: Leo Paz' }))
+  await user.click(screen.getByRole('button', { name: 'Guardar cambios' }))
+  expect(await screen.findByText('El nuevo email ya está en uso')).toBeInTheDocument()
+  expect(screen.getByLabelText('Nombre')).toHaveValue('Leo')
+})
+
+it('genera y publica la liquidación del mes', async () => {
+  const user = userEvent.setup()
+  let liquidacion: object | null = null
+  const { calls } = renderApp('/liquidaciones', 'ADMIN', {
+    'GET /consorcios': consorcios,
+    'GET /liquidaciones': [],
+    [`GET /liquidaciones/${month}`]: () => liquidacion ?? fail(404, 'No encontrada'),
+    [`GET /liquidaciones/${shiftPeriod(month, -1)}`]: fail(404, 'No encontrada'),
+    'POST /liquidaciones/generar': () => {
+      liquidacion = {
+        id: 9,
+        consorcioId: 1,
+        periodo: month,
+        gastoComunMes: 1000,
+        estado: 'BORRADOR',
+        detalles: [
+          {
+            id: 1,
+            unidadFuncionalId: 1,
+            unidadFuncionalIdentificador: '1A',
+            coeficienteAplicado: 1,
+            expensaBaseCalculada: 1000,
+            totalInfraccionesMes: 200,
+            totalAmenitiesMes: 0,
+            totalPagar: 1200,
+          },
+        ],
+      }
+      return liquidacion
+    },
+    'POST /liquidaciones/9/publicar': () => {
+      liquidacion = { ...liquidacion, estado: 'PUBLICADA' }
+      return liquidacion
+    },
+  })
+  await user.click(await screen.findByRole('button', { name: 'Generar liquidación' }))
+  await user.type(screen.getByLabelText('Gasto común del mes ($)'), '1000')
+  await user.click(screen.getByRole('button', { name: 'Generar borrador' }))
+
+  await user.click(await screen.findByRole('button', { name: 'Publicar' }))
+  await user.click(screen.getByRole('button', { name: 'Publicar liquidación' }))
+  expect(await screen.findByText('Publicada')).toBeInTheDocument()
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Publicar' })).not.toBeInTheDocument(),
+  )
+  expect(calls.find(({ path }) => path.endsWith('/generar'))?.body).toEqual({
+    periodo: month,
+    gastoComunMes: 1000,
+  })
+  expect(calls.find(({ path }) => path.endsWith('/publicar'))?.body).toEqual({
+    generarPagosPendientes: true,
+    fechaVencimiento: `${shiftPeriod(month, 1)}-10`,
+  })
+})
+
+it('un inquilino reserva para su unidad viendo los horarios ocupados', async () => {
+  const user = userEvent.setup()
+  const { calls } = renderApp('/mis-reservas', 'INQUILINO', {
+    'GET /consorcios': consorcios,
+    'GET /me/units': pageOf(unit(4, '4C', 1)),
+    'GET /me/reservations': pageOf(),
+    'GET /amenities': pageOf({
+      id: 3,
+      nombre: 'SUM',
+      descripcion: null,
+      capacidadMaxima: 20,
+      costo: 0,
+      habilitado: true,
+      consorcioId: 1,
+      horaApertura: '09:00:00',
+      horaCierre: '22:00:00',
+      anticipacionMaximaDias: null,
+      maxReservasMesPorUnidad: null,
+      bloqueaMorosos: false,
+    }),
+    'GET /amenities/3/availability': [
+      { fecha: today(), horaInicio: '12:00:00', horaFin: '16:00:00' },
+    ],
+    'POST /reservations': fail(400, 'Ya existe una reserva que se superpone'),
+  })
+  await user.click(await screen.findByRole('button', { name: 'Nueva reserva' }))
+  await user.click(await screen.findByRole('combobox', { name: 'Amenity' }))
+  await user.click(screen.getByRole('option', { name: 'SUM (sin cargo)' }))
+  fireEvent.change(screen.getByLabelText('Fecha'), { target: { value: today() } })
+  expect(await screen.findByText('Ocupado ese día: 12:00 a 16:00.')).toBeInTheDocument()
+  expect(screen.getByText('SUM: de 09:00 a 22:00.')).toBeInTheDocument()
+
+  fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '15:00' } })
+  fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '17:00' } })
+  await user.click(screen.getByRole('button', { name: 'Crear reserva' }))
+  expect(await screen.findByText('Ya existe una reserva que se superpone')).toBeInTheDocument()
+  expect(calls.find(({ method }) => method === 'POST')?.body).toMatchObject({
+    amenityId: 3,
+    unidadFuncionalId: 4,
+    horaInicio: '15:00',
+  })
+})
+
+it('no cambia la contraseña si la repetición no coincide', async () => {
+  const user = userEvent.setup()
+  const { calls } = renderApp('/', 'ADMIN', { ...home, 'PUT /me/password': null })
+  await user.click(await screen.findByRole('button', { name: 'Tu cuenta' }))
+  await user.click(screen.getByRole('menuitem', { name: 'Cambiar contraseña' }))
+  await user.type(screen.getByLabelText('Contraseña actual'), 'clave-vieja')
+  await user.type(screen.getByLabelText('Contraseña nueva'), 'clave-nueva')
+  await user.type(screen.getByLabelText('Repetila'), 'otra')
+  await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+  expect(await screen.findByText('No coincide con la contraseña nueva')).toBeInTheDocument()
+  expect(calls.some(({ method }) => method === 'PUT')).toBe(false)
+
+  await user.clear(screen.getByLabelText('Repetila'))
+  await user.type(screen.getByLabelText('Repetila'), 'clave-nueva')
+  await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }))
+  expect(await screen.findByText('Contraseña actualizada')).toBeInTheDocument()
+  expect(calls.find(({ method }) => method === 'PUT')?.body).toEqual({
+    actual: 'clave-vieja',
+    nueva: 'clave-nueva',
+  })
+})
