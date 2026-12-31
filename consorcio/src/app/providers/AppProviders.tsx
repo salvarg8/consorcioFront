@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { Provider } from 'react-redux'
 import { configureHttp, getStatus } from '@/shared/lib/http'
 import type { AppStore } from '../store'
-import { sessionExpired } from '../store/session'
+import { loggedIn, sessionExpired } from '../store/session'
 import { theme } from '../theme/theme'
 import { NotifyProvider } from './NotifyProvider'
 
@@ -20,14 +20,16 @@ function createQueryClient(store: AppStore) {
   })
   configureHttp({
     getToken: () => store.getState().session.token,
+    getRefreshToken: () => store.getState().session.refreshToken,
+    onRefreshed: (session) => store.dispatch(loggedIn(session)),
     onExpired: () => store.dispatch(sessionExpired()),
   })
   // Al cerrar la sesión no pueden quedar datos para quien entre después.
-  let token = store.getState().session.token
+  let userId = store.getState().session.usuario?.id
   store.subscribe(() => {
-    const next = store.getState().session.token
-    if (next !== token) queryClient.clear()
-    token = next
+    const next = store.getState().session.usuario?.id
+    if (next !== userId) queryClient.clear()
+    userId = next
   })
   return queryClient
 }

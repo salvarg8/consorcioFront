@@ -17,6 +17,14 @@ export const routes: RouteObject[] = [
     hydrateFallbackElement: <Loading />,
     children: [
       { path: '/login', element: <LoginPage /> },
+      page(
+        '/olvide-clave',
+        async () => (await import('@/features/auth/ForgotPasswordPage')).ForgotPasswordPage,
+      ),
+      page(
+        '/nueva-clave',
+        async () => (await import('@/features/auth/NewPasswordPage')).NewPasswordPage,
+      ),
       {
         element: <RequireSession />,
         children: [

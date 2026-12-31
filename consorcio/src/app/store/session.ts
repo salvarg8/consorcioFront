@@ -1,8 +1,10 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit'
-import type { Usuario } from '@/shared/lib/types'
+import type { Sesion, Usuario } from '@/shared/lib/types'
 
 export interface SessionState {
   token: string | null
+  /** Pide otro token cuando vence el actual. */
+  refreshToken: string | null
   usuario: Usuario | null
   /** Consorcio elegido en el selector; si no está entre los accesibles se usa el primero. */
   consorcioId: number | null
@@ -11,6 +13,7 @@ export interface SessionState {
 
 export const emptySession: SessionState = {
   token: null,
+  refreshToken: null,
   usuario: null,
   consorcioId: null,
   expired: false,
@@ -20,8 +23,9 @@ const sessionSlice = createSlice({
   name: 'session',
   initialState: emptySession,
   reducers: {
-    loggedIn: (state, { payload }: PayloadAction<{ token: string; usuario: Usuario }>) => {
+    loggedIn: (state, { payload }: PayloadAction<Sesion>) => {
       state.token = payload.token
+      state.refreshToken = payload.refreshToken
       state.usuario = payload.usuario
       state.expired = false
     },
