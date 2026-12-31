@@ -60,7 +60,7 @@ export function InfractionsPage() {
     <>
       <PageHeader
         title="Infracciones"
-        description="Las multas pendientes se suman a la liquidación del mes en que ocurrieron y se saldan al pagarla."
+        description="Las multas pendientes se suman a la liquidación del mes en que ocurrieron o, si ya se publicó, a la siguiente."
         actions={newButton}
       />
       <DataTable
@@ -107,7 +107,7 @@ export function InfractionsPage() {
         ]}
         actions={(row) =>
           row.estado === 'PENDIENTE' &&
-          !row.periodoLiquidado && (
+          !row.seSaldaConExpensas && (
             <>
               <Button
                 onClick={() => setChange({ infraction: row, estado: 'PAGADA' })}

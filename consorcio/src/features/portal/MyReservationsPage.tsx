@@ -19,7 +19,7 @@ export function MyReservationsPage() {
     <>
       <PageHeader
         title="Mis reservas"
-        description="La administración confirma cada reserva. El costo se suma a tus expensas del mes."
+        description="La administración confirma cada reserva. El costo se suma a tus expensas."
         actions={
           units.data &&
           units.data.length > 0 && (

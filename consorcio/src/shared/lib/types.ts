@@ -75,8 +75,10 @@ export interface Infraccion {
   descripcion: string | null
   montoPenalizacion: number
   estado: EstadoInfraccion
-  /** Liquidación que la cobra ("2026-03"); se paga junto con esas expensas. */
+  /** Liquidación que la cobra, por ejemplo "2026-03". */
   periodoLiquidado: string | null
+  /** false: se publicó sin generar pagos, así que se salda a mano. */
+  seSaldaConExpensas: boolean
 }
 
 export interface Pago {
